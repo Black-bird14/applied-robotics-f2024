@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package>
+  <name>highlevel_msgs</name>
+  <version>0.0.0</version>
+  <description>HIGHLEVEL MSGS</description>
+
+  <author email="alexia.sanon@mail.mcgill.ca">asanon3</author>
+  <maintainer email="alexia.sanon@mail.mcgill.ca">asanon3</maintainer>
+  <url type="website">https://gitlab.cs.mcgill.ca/asanon3/</url>
+
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>genmsg</build_depend> 
+ 	
+</package>
