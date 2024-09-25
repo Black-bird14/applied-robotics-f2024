@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.10)
 project(cubic_polynomial_planner)
 
 ## Use C++14
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 ## By adding -Wall and -Werror, the compiler does not ignore warnings anymore,
@@ -16,7 +16,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   highlevel_msgs
   geometry_msgs
-  #rotors_gazebo
+  rotors_gazebo
 )
 find_package(Eigen3 REQUIRED)
 
@@ -36,7 +36,7 @@ catkin_package(
     roscpp
     highlevel_msgs
 	geometry_msgs
-	#rotors_gazebo
+	rotors_gazebo
   DEPENDS 
 )
 

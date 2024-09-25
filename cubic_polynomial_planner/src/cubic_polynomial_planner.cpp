@@ -7,7 +7,7 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(){
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
     orient_quat_ = Eigen::Quaterniond::Identity();
-    service_ = nh_.advertiseService("move_to", &CubicPolynomialPlanner::move_callback, this);
+    service_ = nh_.advertiseService("pose_planner/move_to", &CubicPolynomialPlanner::move_callback, this);
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>("/firefly/command/pose", 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>("/firefly/command/twist", 2);
     subscriber_ = nh_.subscribe("/firefly/ground_truth/pose", 2, &CubicPolynomialPlanner::pose_callback, this);
@@ -25,13 +25,17 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       target_pos_(0) = req.x;
       target_pos_(1) = req.y;
       target_pos_(2) = req.z;
+      // Store the start time when the movement begins
+      start_time_ = ros::Time::now().toSec();  // Save the start time in seconds
       ROS_INFO("Success.");
       res.success = true;
       return true;
     }
 }
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
-  current_time_ = ros::Time::now().toSec(); // get current time in second
+  current_time_ = ros::Time::now().toSec() - start_time_; // get current time in second
+  // Check that the elapsed time doesn't exceed the target time
+  current_time_ = clamp(current_time_, 0.0, target_time_);
 
   // Store the position values in class attributes
   init_pos_(0) = initial_pose->position.x;
@@ -61,6 +65,7 @@ void CubicPolynomialPlanner::update_pose(){
   geometry_msgs::Pose pose;
 
   time_step = ((3 * pow(current_time_, 2))/pow(target_time_, 2)) - ((2 * pow(current_time_, 3))/pow(target_time_, 3));
+
   current_pos_= init_pos_ + (time_step * (target_pos_ - init_pos_));
 
   //twist

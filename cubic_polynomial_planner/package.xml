@@ -15,13 +15,16 @@
   <build_depend>roscpp</build_depend>
   <build_depend>highlevel_msgs</build_depend>
   <build_depend>geometry_msgs</build_depend>
+  <build_depend>rotors_gazebo</build_depend>
   
   <build_export_depend>roscpp</build_export_depend>
   <build_export_depend>highlevel_msgs</build_export_depend>
   <build_export_depend>geometry_msgs</build_export_depend>
+  <build_export_depend>rotors_gazebo</build_export_depend>
   
   <exec_depend>roscpp</exec_depend>
   <exec_depend>highlevel_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>rotors_gazebo</exec_depend>
 
 </package>

@@ -9,7 +9,6 @@
 #include <geometry_msgs/Twist.h>
 #include <cmath>
 
-//#include <std_msgs/Float64MultiArray.h>
 
 
 class CubicPolynomialPlanner{
@@ -24,6 +23,7 @@ private:
     ros::Subscriber subscriber_; // ROS subscriber
     ros::Publisher pose_pub_;
     ros::Publisher twist_pub_;
+    double start_time_;
     double current_time_;
     double target_time_;
     //Eigen::Matrix4d transformation_= Eigen::Matrix4d::Identity();
