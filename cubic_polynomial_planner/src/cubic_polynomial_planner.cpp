@@ -47,6 +47,7 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
   orient_quat_.coeffs()(1) = initial_pose->orientation.y;
   orient_quat_.coeffs()(2) = initial_pose->orientation.z;
   orient_quat_.coeffs()(3) = initial_pose->orientation.w;
+  orient_quat_.normalize();
 
   //rotation_ = orient_quat_.normalized().toRotationMatrix();
   //transformation_.block<3, 3>(0, 0) = rotation_;
@@ -74,6 +75,8 @@ void CubicPolynomialPlanner::update_pose(){
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - init_pos_);
+  double max_velocity = 1.0;  // Adjust based on drone's capabilities
+  linear_velocity = linear_velocity.cwiseMin(max_velocity).cwiseMax(-max_velocity);
 
   twist.linear.x = linear_velocity(0);
   twist.linear.y = linear_velocity(1);
@@ -88,6 +91,7 @@ void CubicPolynomialPlanner::update_pose(){
   pose.orientation.x = orient_quat_.coeffs()(0);
   pose.orientation.y = orient_quat_.coeffs()(1);
   pose.orientation.z = orient_quat_.coeffs()(2);
+  pose.orientation.w = orient_quat_.coeffs()(3);
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
