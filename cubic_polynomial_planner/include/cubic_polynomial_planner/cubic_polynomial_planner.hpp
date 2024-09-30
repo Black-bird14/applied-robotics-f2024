@@ -23,6 +23,7 @@ private:
     ros::Subscriber subscriber_; // ROS subscriber
     ros::Publisher pose_pub_;
     ros::Publisher twist_pub_;
+    bool update_=false;
     double start_time_;
     double current_time_;
     double target_time_;

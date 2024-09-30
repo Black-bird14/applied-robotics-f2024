@@ -26,22 +26,23 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       target_pos_(1) = req.y;
       target_pos_(2) = req.z;
       // Store the start time when the movement begins
-      start_time_ = ros::Time::now().toSec();  // Save the start time in seconds
+      start_time_ = ros::Time::now().toSec();
+      current_time_ = 0.0;  // Reset the current time
+	  update_=true;
       ROS_INFO("Success.");
       res.success = true;
       return true;
     }
 }
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
-  current_time_ = ros::Time::now().toSec() - start_time_; // get current time in second
+  //current_time_ = ros::Time::now().toSec() - start_time_; // get current time in second
   // Check that the elapsed time doesn't exceed the target time
-  current_time_ = clamp(current_time_, 0.0, target_time_);
+  //current_time_ = clamp(current_time_, 0.0, target_time_);
 
   // Store the position values in class attributes
   init_pos_(0) = initial_pose->position.x;
   init_pos_(1) = initial_pose->position.y;
   init_pos_(2) = initial_pose->position.z;
-
   // Store the orientation values in class attributes
   orient_quat_.coeffs()(0) = initial_pose->orientation.x;
   orient_quat_.coeffs()(1) = initial_pose->orientation.y;
@@ -54,6 +55,15 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
   //transformation_.block<3, 1>(3, 3) = init_pos_;
 }
 void CubicPolynomialPlanner::update_pose(){
+  if (!update_) {
+        return; // Do not publish anything until a valid move is requested
+    }
+  current_time_ = ros::Time::now().toSec() - start_time_;
+  // Check if the move is completed (i.e., time has reached the target time)
+	if (current_time_ > target_time_) {
+          current_time_ = target_time_;  // Clamp to target time
+          update_ = false;  // Stop updating after reaching the target
+}
   // do the computation and publication
   // pose(t) = initial pose + s(t)*( target pose−initial pose)
   //x(t) = x_start + s(t)(x_final - x_start)
@@ -75,8 +85,11 @@ void CubicPolynomialPlanner::update_pose(){
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - init_pos_);
-  double max_velocity = 1.0;  // Adjust based on drone's capabilities
-  linear_velocity = linear_velocity.cwiseMin(max_velocity).cwiseMax(-max_velocity);
+  //double max_velocity = 1.0;  // Adjust based on drone's capabilities
+  //linear_velocity = linear_velocity.cwiseMin(max_velocity).cwiseMax(-max_velocity);
+  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+  ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
   twist.linear.y = linear_velocity(1);
@@ -95,6 +108,7 @@ void CubicPolynomialPlanner::update_pose(){
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
+
 }
 int main(int argc, char **argv)
 {
@@ -107,6 +121,8 @@ int main(int argc, char **argv)
     // Set loop rate for publishing messages
     ros::Rate loop_rate(500); // 500 Hz
 
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+      ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
     while (ros::ok())
     {
