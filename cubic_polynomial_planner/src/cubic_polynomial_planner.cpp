@@ -35,9 +35,6 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
     }
 }
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
-  //current_time_ = ros::Time::now().toSec() - start_time_; // get current time in second
-  // Check that the elapsed time doesn't exceed the target time
-  //current_time_ = clamp(current_time_, 0.0, target_time_);
 
   // Store the position values in class attributes
   init_pos_(0) = initial_pose->position.x;
@@ -85,8 +82,6 @@ void CubicPolynomialPlanner::update_pose(){
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - init_pos_);
-  //double max_velocity = 1.0;  // Adjust based on drone's capabilities
-  //linear_velocity = linear_velocity.cwiseMin(max_velocity).cwiseMax(-max_velocity);
   ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
   ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
   ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
