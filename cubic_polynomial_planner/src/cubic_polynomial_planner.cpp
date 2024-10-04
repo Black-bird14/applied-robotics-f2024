@@ -2,7 +2,6 @@
 
 using namespace std;
 CubicPolynomialPlanner::CubicPolynomialPlanner(){
-    target_time_=1.0; // Set to a valid initial value
     target_pos_ = Eigen::Vector3d::Zero();
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
@@ -25,6 +24,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       target_pos_(0) = req.x;
       target_pos_(1) = req.y;
       target_pos_(2) = req.z;
+      target_time_ = req.T;
       // Store the start time when the movement begins
       start_time_ = ros::Time::now().toSec();
       current_time_ = 0.0;  // Reset the current time
