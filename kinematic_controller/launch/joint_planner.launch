@@ -1,6 +1,0 @@
-<launch>
-        <node name="joint_planner"  pkg="kinematics_controller" type="kinematics_controller" output="screen"/>
-        <arg name="paused" value="false"/>
-        <arg name="use_sim_time" value="true"/>
-
-</launch>

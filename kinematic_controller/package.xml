@@ -15,17 +15,23 @@
     <build_depend>roscpp</build_depend>
     <build_depend>highlevel_msgs</build_depend>
     <build_depend>geometry_msgs</build_depend>
-    <build_depend>kortex_gazebo</build_depend>
+    <build_depend>sensor_msgs</build_depend>
+    <build_depend>cubic_polynomial_planner</build_depend>
+    <!--<build_depend>potential_field_planner</build_depend>-->
 
     <build_export_depend>roscpp</build_export_depend>
     <build_export_depend>highlevel_msgs</build_export_depend>
     <build_export_depend>geometry_msgs</build_export_depend>
-    <build_export_depend>kortex_gazebo</build_export_depend>
+    <build_export_depend>sensor_msgs</build_export_depend>
+    <build_export_depend>cubic_polynomial_planner</build_export_depend>
+    <!--<build_export_depend>potential_field_planner</build_export_depend>-->
 
     <exec_depend>roscpp</exec_depend>
     <exec_depend>highlevel_msgs</exec_depend>
     <exec_depend>geometry_msgs</exec_depend>
-    <exec_depend>kortex_gazebo</exec_depend>
+    <exec_depend>sensor_msgs</exec_depend>
+    <exec_depend>cubic_polynomial_planner</exec_depend>
+    <!--<exec_depend>potential_field_planner</exec_depend>-->
 
 </package>
 

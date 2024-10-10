@@ -1,26 +1,24 @@
 #include "cubic_polynomial_planner/pose_planner.hpp"
-//#include "cubic_polynomial_planner/cubic_polynomial_planner.hpp"
 
 using namespace std;
-
-KinPosePlanner::KinPosePlanner(){
+CubicPolynomialPlanner::CubicPolynomialPlanner(){
     target_pos_ = Eigen::Vector3d::Zero();
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
     orient_quat_ = Eigen::Quaterniond::Identity();
-    service_ = nh_.advertiseService("pose_planner/move_to", &KinPosePlanner::move_callback, this);
-    string pose_topic, twist_topic, pose_sub_topic;
-    //reference pose and twist topics to publish planning results
-    nh_.getParam("ref_hand_pose", pose_topic);
-    nh_.getParam("ref_hand_twist", twist_topic);
-    nh_.getParam("fbk_hand_pose", pose_sub_topic);
+    string pose_topic, twist_topic, sub_topic; //
+    nh_.getParam("publish_rate", loop_rate_);
+    nh_.getParam("topic_names/ref_hand_pose", pose_topic);
+    nh_.getParam("topic_names/ref_hand_twist", twist_topic);
+    nh_.getParam("topic_names/fbk_hand_pose", sub_topic);
+    service_ = nh_.advertiseService("pose_planner/move_to", &CubicPolynomialPlanner::move_callback, this);
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>(pose_topic, 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>(twist_topic, 2);
-    subscriber_ = nh_.subscribe(pose_sub_topic, 2, &KinPosePlanner::pose_callback, this);
+    subscriber_ = nh_.subscribe(sub_topic, 2, &CubicPolynomialPlanner::pose_callback, this);
     ROS_INFO_STREAM("Node initialised.");
 }
 
-bool KinPosePlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
+bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
 
     if (req.z<=0) {
       res.success = false;
@@ -41,7 +39,7 @@ bool KinPosePlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highle
       return true;
     }
 }
-void KinPosePlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
+void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
 
   // Store the position values in class attributes
   init_pos_(0) = initial_pose->position.x;
@@ -58,7 +56,7 @@ void KinPosePlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_
   //transformation_.block<3, 3>(0, 0) = rotation_;
   //transformation_.block<3, 1>(3, 3) = init_pos_;
 }
-void KinPosePlanner::update_pose(){
+void CubicPolynomialPlanner::update_pose(){
   if (!update_) {
         return; // Do not publish anything until a valid move is requested
     }
@@ -115,14 +113,13 @@ void KinPosePlanner::update_pose(){
 int main(int argc, char **argv)
 {
     // Initialize ROS with node name "my_node"
-    ros::init(argc, argv, "kinematic_planner");
+    ros::init(argc, argv, "pose_planner");
 
     // Create an object of the MyRosNode class
-    KinPosePlanner planner_node;
+    CubicPolynomialPlanner planner_node;
 
     // Set loop rate for publishing messages
-    int loop_rate;
-    nh_.getParam("publish_rate", loop_rate);
+    ros::Rate loop_rate(500); // 500 Hz
 
     if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
       ros::console::notifyLoggerLevelsChanged() ;}

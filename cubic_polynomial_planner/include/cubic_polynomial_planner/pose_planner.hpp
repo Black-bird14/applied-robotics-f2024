@@ -11,9 +11,9 @@
 
 
 
-class KinPosePlanner{
+class CubicPolynomialPlanner{
 public:
-    KinPosePlanner(); //Constructor
+    CubicPolynomialPlanner(); //Constructor
     void update_pose();
 private:
     void pose_callback(const geometry_msgs::Pose::ConstPtr &initial_pose);
@@ -23,11 +23,13 @@ private:
     ros::Subscriber subscriber_; // ROS subscriber
     ros::Publisher pose_pub_;
     ros::Publisher twist_pub_;
+    int loop_rate_;
     bool update_=false;
     double start_time_;
     double current_time_;
     double target_time_;
-
+    //Eigen::Matrix4d transformation_= Eigen::Matrix4d::Identity();
+    //Eigen::Matrix3d rotation_;
     Eigen::Vector3d target_pos_;
     Eigen::Vector3d current_pos_;
     Eigen::Vector3d init_pos_;

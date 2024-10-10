@@ -12,11 +12,14 @@ find_package(catkin REQUIRED COMPONENTS
     roscpp
     highlevel_msgs
     geometry_msgs
-    kortex_gazebo
+    cubic_polynomial_planner
+    #potential_field_planner
+    sensor_msgs
 )
 
 find_package(Eigen3 REQUIRED)
-
+find_package(pinocchio REQUIRED)# find pinocchio
+add_definitions(-DBOOST_MPL_LIMIT_LIST_SIZE=30) # something for pinocchio
 
 ###################################
 ## catkin specific configuration ##
@@ -29,12 +32,17 @@ find_package(Eigen3 REQUIRED)
 ## DEPENDS: system dependencies of this project that dependent projects also need
 catkin_package(
         INCLUDE_DIRS
+        include
+        ${EIGEN_INCLUDE_DIRS}
+        ${PINOCCHIO_INCLUDE_DIRS}
         LIBRARIES
         CATKIN_DEPENDS
         roscpp
         highlevel_msgs
         geometry_msgs
-        kortex_gazebo
+        cubic_polynomial_planner
+        #potential_field_planner
+        sensor_msgs
         DEPENDS
 )
 
@@ -48,11 +56,9 @@ include_directories(
         include
         ${catkin_INCLUDE_DIRS}
         ${EIGEN_INCLUDE_DIRS}
+        ${PINOCCHIO_INCLUDE_DIRS}
 )
 
 ## make the executable from src/kin_controller.cpp and other nodes
-add_executable(joint_planner src/joint_planner.cpp)
-target_link_libraries(joint_planner ${catkin_LIBRARIES} )
-
 add_executable(inverse_kinematic_controller src/kin_controller.cpp)
-target_link_libraries(inverse_kinematic_controller ${catkin_LIBRARIES} )
+target_link_libraries(inverse_kinematic_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})

@@ -53,7 +53,5 @@ include_directories(
 )
 
 ## make the executable from src/keyboard_controller.cpp
-add_executable(cubic_polynomial_planner src/cubic_polynomial_planner.cpp)
-target_link_libraries(cubic_polynomial_planner ${catkin_LIBRARIES} )
 add_executable(pose_planner src/pose_planner.cpp)
 target_link_libraries(pose_planner ${catkin_LIBRARIES} )
