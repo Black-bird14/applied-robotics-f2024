@@ -1,8 +1,4 @@
 <launch>
-        <include file="$(find rotors_gazebo)/launch/a2.launch">
-                <arg name="paused" value="false"/>
-                <arg name="use_sim_time" value="true"/>
-        </include>
 
         <node name="pose_planner"  pkg="cubic_polynomial_planner" type="cubic_polynomial_planner" output="screen"/>
         <arg name="paused" value="false"/>

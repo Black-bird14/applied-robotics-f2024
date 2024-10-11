@@ -125,11 +125,11 @@ void KinematicController::computePseudoInverse(const MatrixXd& J){
     }
 
     // Compute the pseudo-inverse
-    pIJ_linear_= svd.v() * S_inv * svd.u().transpose();
+    pIJ_linear_ = svd.matrixV() * S_inv * svd.matrixU().transpose();
 }
 
 void KinematicController::computeInverseKinematics(){
-  computePseudoInverse();
+  computePseudoInverse(J_);
   new_q_dots_ = pIJ_linear_* x_dots_;
 }
 void KinematicController::run() {
