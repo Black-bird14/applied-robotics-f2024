@@ -22,31 +22,42 @@
 #include <cmath>
 
 using namespace std;
-
+using namespace Eigen;
 
 class KinematicController{
 public:
-    KinematicController(); //Constructor
+    KinematicController(ros::NodeHandle& nh);
+    bool readParameters();
     void run();
 private:
     void jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states);
     void computeForwardKinematics();
-    void computeLinearVel();
+    void computeXdot();
     void computeInverseKinematics();
+    void computePseudoInverse(const MatrixXd& J);
 
     int loop_rate_;
-    //double link_lengths[7]; // Array to store link lengths
+    int k_att;
+    bool redundancy;
+    double max_vel;
     int n_joints_;
+    string urdf_path;
+    string ee_pose_topic;
+    string ee_twist_topic;
+    string pose_sub_topic;
 
-    Eigen::VectorXd joint_angles_; // Array to store link lengths
-    Eigen::VectorXd q_dots_;
-    Eigen::VectorXd x_dots_;
-    Eigen::Vector3d ee_pose_;
-    Eigen::Matrix3d ee_rotation_;
-    Eigen::Quaterniond  ee_quaternion_;
-    Eigen::Vector3d angular_vels_ = Eigen::Vector3d::Zero();
-    Eigen::MatrixXd J_linear_;
-    Eigen::MatrixXd J_;
+
+    VectorXd joint_angles_; // Array to store link lengths
+    VectorXd q_dots_;
+    VectorXd new_q_dots_;
+    VectorXd x_dots_;
+    Vector3d ee_pose_;
+    Matrix3d ee_rotation_;
+    Quaterniond  ee_quaternion_;
+    Vector3d angular_vels_ = Vector3d::Zero();
+    MatrixXd J_linear_;
+    MatrixXd pIJ_linear_;
+    MatrixXd J_;
 
     pinocchio::Model model_;  // Pinocchio model object
     pinocchio::Data data_;    // Pinocchio data object associated with the model

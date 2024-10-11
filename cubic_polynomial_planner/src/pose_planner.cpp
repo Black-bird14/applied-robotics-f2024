@@ -1,13 +1,11 @@
 #include "cubic_polynomial_planner/pose_planner.hpp"
 
-using namespace std;
-CubicPolynomialPlanner::CubicPolynomialPlanner(){
+CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
     target_pos_ = Eigen::Vector3d::Zero();
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
     orient_quat_ = Eigen::Quaterniond::Identity();
     string pose_topic, twist_topic, sub_topic; //
-    nh_.getParam("publish_rate", loop_rate_);
     nh_.getParam("topic_names/ref_hand_pose", pose_topic);
     nh_.getParam("topic_names/ref_hand_twist", twist_topic);
     nh_.getParam("topic_names/fbk_hand_pose", sub_topic);
@@ -114,12 +112,14 @@ int main(int argc, char **argv)
 {
     // Initialize ROS with node name "my_node"
     ros::init(argc, argv, "pose_planner");
-
+    ros::NodeHandle nh;
     // Create an object of the MyRosNode class
-    CubicPolynomialPlanner planner_node;
+    CubicPolynomialPlanner planner_node(nh);
+    int loop_rate;
+    nh.getParam("publish_rate", loop_rate);
 
     // Set loop rate for publishing messages
-    ros::Rate loop_rate(500); // 500 Hz
+    ros::Rate rate(loop_rate); // 500 Hz
 
     if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
       ros::console::notifyLoggerLevelsChanged() ;}
@@ -128,7 +128,7 @@ int main(int argc, char **argv)
     {
         ros::spinOnce();               // Call callback if any message received
         planner_node.update_pose();
-        loop_rate.sleep();             // Sleep for the remaining time
+        rate.sleep();             // Sleep for the remaining time
     }
 
     return 0;

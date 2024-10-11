@@ -1,4 +1,6 @@
 <launch>
+        <rosparam file="$(find kortex_gazebo)/config/gen3_default.yaml" command="load"/>
+        <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
         <node name="pose_planner"  pkg="cubic_polynomial_planner" type="pose_planner" output="screen"/>
         <arg name="paused" value="false"/>
         <arg name="use_sim_time" value="true"/>
