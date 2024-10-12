@@ -7,19 +7,23 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
      return;
     }
   pinocchio::urdf::buildModel(urdf_path, model_, false);
-  data_ = pinocchio::Data(model_);  // Create the data object for the model
+  data_ = Data(model_);  // Create the data object for the model
   //Number of joints
   n_joints_ = model_.nq;
   // 6x7 jacobian matrix
   J_ = Eigen::MatrixXd::Zero(6, model_.nv);
   joint_angles_.resize(n_joints_);
   q_dots_.resize(n_joints_);
-  ee_pose_= Eigen::Vector3d::Zero();
+  x_dot_ref_.resize(n_joints_);
+  x_ref_.resize(3);
+  ee_fbk_pose_= Eigen::Vector3d::Zero();
   ee_rotation_= Eigen::Matrix3d::Identity();
 
   ee_pose_pub_ = nh_.advertise<geometry_msgs::Pose>(ee_pose_topic, 2);
   ee_twist_pub_ = nh_.advertise<geometry_msgs::Twist>(ee_twist_topic, 2);
-  subscriber_ = nh_.subscribe(pose_sub_topic, 2, &KinematicController::jointState_callback, this);
+  cmdPos_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(cmd_pose_topic, 2);
+  jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &KinematicController::jointState_callback, this);
+  reF_subscriber_ = nh_.subscribe(reF_sub_topic, 2, &KinematicController::poseRef_callback, this);
   ee_id_ = model_.getJointId("end_effector_link")-1;
   ROS_INFO_STREAM("Inverse Kinematic node initialised.");
 
@@ -28,7 +32,7 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
 bool KinematicController::readParameters() {
     ROS_INFO_STREAM("Reading parameters from KinematicController.");
     if (!nh_.getParam("gen3/urdf_file_name", urdf_path)) {
-        ROS_ERROR("Failed to get 'model_name' parameter");
+        ROS_ERROR("Failed to get 'gen3/urdf_file_name' parameter");
         return false;
     }
 
@@ -42,8 +46,18 @@ bool KinematicController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("topic_names/fbk_joint_state", pose_sub_topic)) {
+    if (!nh_.getParam("topic_names/fbk_joint_state", jS_sub_topic)) {
         ROS_ERROR("Failed to get 'topic_names/fbk_joint_state' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("topic_names/ref_hand_pose", reF_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_hand_pose' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("topic_names/cmd_joint_pos", cmd_pose_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/cmd_joint_pos' parameter");
         return false;
     }
 
@@ -52,11 +66,11 @@ bool KinematicController::readParameters() {
         return false;
     }
     if (!nh_.getParam("gen3/linear/k_att", k_att)) {
-        ROS_ERROR("Failed to get 'publish_rate' parameter");
+        ROS_ERROR("Failed to get 'gen3/linear/k_att' parameter");
         return false;
     }
     if (!nh_.getParam("gen3/linear/max_velocity", max_vel)) {
-        ROS_ERROR("Failed to get 'publish_rate' parameter");
+        ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
         return false;
     }
 
@@ -71,23 +85,37 @@ void KinematicController::jointState_callback(const sensor_msgs::JointState::Con
             q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
-  pinocchio::forwardKinematics(model_, data_, joint_angles_);
+  forwardKinematics(model_, data_, joint_angles_);
   computeForwardKinematics();
+
+}
+void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
+    x_ref_(0) = reference_pose->position.x; //read reference/target position
+    x_ref_(1) = reference_pose->position.y;
+    x_ref_(2) = reference_pose->position.z;
+  computeInverseKinematics(); //compute the command joint angles using IK
+
+  cmd_positions_.data.resize(q_cmd_.size()); // Resize to fit the command positions
+    for (size_t i = 0; i < q_cmd_.size(); ++i) {
+        cmd_positions_.data[i] = q_cmd_[i]; // Fill the array with command positions
+    }
+    ROS_INFO_STREAM("Publishing command positions: " << cmd_positions_);
+    cmdPos_pub_.publish(cmd_positions_);
+
 }
 void KinematicController::computeXdot(){
-  pinocchio::getJointJacobian(model_, data_, ee_id_, pinocchio::ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
+  getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
   J_linear_= J_.block<3, 7>(0,0);// Top 3 rows for linear velocity
-
   x_dots_ = J_linear_* q_dots_;
 }
 void KinematicController::computeForwardKinematics(){
-  ee_pose_ = data_.oMi[ee_id_].translation();
+  ee_fbk_pose_ = data_.oMi[ee_id_].translation();
   ee_rotation_ = data_.oMi[ee_id_].rotation();
   ee_quaternion_.coeffs() = Eigen::Quaterniond(ee_rotation_).coeffs();
   computeXdot();
-  pose_.position.x = ee_pose_(0);
-  pose_.position.y = ee_pose_(1);
-  pose_.position.z = ee_pose_(2);
+  pose_.position.x = ee_fbk_pose_(0);
+  pose_.position.y = ee_fbk_pose_(1);
+  pose_.position.z = ee_fbk_pose_(2);
   //ROS_INFO("End-Effector Position: x=%f, y=%f, z=%f", pose_.position.x, pose_.position.y, pose_.position.z);
 
   pose_.orientation.x =  ee_quaternion_.coeffs()(0);
@@ -107,37 +135,33 @@ void KinematicController::computeForwardKinematics(){
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
 }
-void KinematicController::computePseudoInverse(const MatrixXd& J){
-    // Perform Singular Value Decomposition (SVD)
-    JacobiSVD<MatrixXd> svd(J, ComputeThinU | ComputeThinV);
+void KinematicController::computePseudoInverse(const MatrixXd& J) {
 
-    // Get the singular values
-    VectorXd singular_values = svd.singularValues();
-
-    // Create a diagonal matrix for the singular values
-    MatrixXd S_inv = MatrixXd::Zero(J.cols(), J.rows());
-
-    // Set the inverted singular values in the diagonal matrix
-    for (int i = 0; i < singular_values.size(); ++i) {
-        if (singular_values(i) > 1e-6) { // Avoid division by zero
-            S_inv(i, i) = 1.0 / singular_values(i);
-        }
-    }
-
-    // Compute the pseudo-inverse
-    pIJ_linear_ = svd.matrixV() * S_inv * svd.matrixU().transpose();
+    // Compute the pseudo-inverse using complete orthogonal decomposition
+    pIJ_linear_ = J.completeOrthogonalDecomposition().pseudoInverse();
 }
 
+
 void KinematicController::computeInverseKinematics(){
-  computePseudoInverse(J_);
-  new_q_dots_ = pIJ_linear_* x_dots_;
+  computePseudoInverse(J_linear_);//compute the jacobian pseudo inverse
+
+  if (x_dot_ref_.size() != n_joints_) {
+    x_dot_ref_.resize(n_joints_); // Resize if necessary
+    }
+  x_dot_ref_ = k_att*(x_ref_ - ee_fbk_pose_); //compute the reference/target ee velocity with feedback
+  if (x_dot_ref_.norm() > max_vel) {//normalise maximum velocity
+    x_dot_ref_ = x_dot_ref_ * (max_vel / x_dot_ref_.norm());
+  }
+
+  q_dot_cmd_ = pIJ_linear_* x_dot_ref_; //compute the command joint velocities
+  q_cmd_ = joint_angles_ + (q_dot_cmd_/loop_rate_);//finally compute the command joint angles/positions
 }
 void KinematicController::run() {
     ros::Rate rate(loop_rate_);  // Set loop rate
 
     while (ros::ok()) {
-      	//model_.update() ;
         ros::spinOnce();    // Call callbacks if any messages are received
+        pinocchio::updateGlobalPlacements(model_, data_);// Update frame placements
         rate.sleep();  // Sleep for the remaining time based on the loop rate
     }
 }

@@ -13,16 +13,17 @@
 #include <pinocchio/math/rpy.hpp>
 
 #include <ros/ros.h>
-#include <highlevel_msgs/MoveTo.h>
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 #include <geometry_msgs/Pose.h>
 #include <geometry_msgs/Twist.h>
 #include <sensor_msgs/JointState.h>
+#include <std_msgs/Float64MultiArray.h>
 #include <cmath>
 
 using namespace std;
 using namespace Eigen;
+using namespace pinocchio;
 
 class KinematicController{
 public:
@@ -31,6 +32,7 @@ public:
     void run();
 private:
     void jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states);
+    void poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose);
     void computeForwardKinematics();
     void computeXdot();
     void computeInverseKinematics();
@@ -44,14 +46,19 @@ private:
     string urdf_path;
     string ee_pose_topic;
     string ee_twist_topic;
-    string pose_sub_topic;
+    string jS_sub_topic;
+    string reF_sub_topic;
+    string cmd_pose_topic;
 
-
+    std_msgs::Float64MultiArray cmd_positions_;
     VectorXd joint_angles_; // Array to store link lengths
     VectorXd q_dots_;
-    VectorXd new_q_dots_;
+    VectorXd q_dot_cmd_;
+    VectorXd q_cmd_;
     VectorXd x_dots_;
-    Vector3d ee_pose_;
+    VectorXd x_dot_ref_;
+    VectorXd x_ref_;
+    Vector3d ee_fbk_pose_;
     Matrix3d ee_rotation_;
     Quaterniond  ee_quaternion_;
     Vector3d angular_vels_ = Vector3d::Zero();
@@ -66,10 +73,12 @@ private:
     geometry_msgs::Twist twist_;
     geometry_msgs::Pose pose_;
 
-    ros::NodeHandle nh_;  // ROS node handle
-    ros::Subscriber subscriber_; // ROS subscriber
+    ros::NodeHandle nh_;
+    ros::Subscriber jS_subscriber_;
+    ros::Subscriber reF_subscriber_;
     ros::Publisher ee_pose_pub_;
     ros::Publisher ee_twist_pub_;
+    ros::Publisher cmdPos_pub_;
 };
 
 #endif

@@ -10,11 +10,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS
     roscpp
-    highlevel_msgs
     geometry_msgs
     cubic_polynomial_planner
     #potential_field_planner
     sensor_msgs
+    std_msgs
 )
 
 find_package(Eigen3 REQUIRED)
@@ -38,11 +38,11 @@ catkin_package(
         LIBRARIES
         CATKIN_DEPENDS
         roscpp
-        highlevel_msgs
         geometry_msgs
         cubic_polynomial_planner
         #potential_field_planner
         sensor_msgs
+        std_msgs
         DEPENDS
 )
 
