@@ -40,7 +40,7 @@ catkin_package(
         roscpp
         geometry_msgs
         cubic_polynomial_planner
-        #potential_field_planner
+        potential_field_planner
         sensor_msgs
         std_msgs
         DEPENDS

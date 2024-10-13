@@ -1,7 +1,6 @@
 <launch>
         <rosparam file="$(find kortex_gazebo)/config/gen3_default.yaml" command="load"/>
         <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
-        <!--<param name="gen3/urdf_file_name" value="$(find kortex_description)/urdf/gen3.urdf"/>-->
         <!-- Include pose_planner.launch -->
         <include file="$(find cubic_polynomial_planner)/launch/pose_planner.launch"/>
         <!-- Include joint_planner.launch

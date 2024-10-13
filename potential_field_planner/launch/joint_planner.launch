@@ -1,6 +1,5 @@
 <launch>
+        <param name="ref_vel" value="/joint_planner/reference/velocity"/>-->
         <node name="joint_planner"  pkg="potential_field_planner" type="potential_field_planner" output="screen"/>
-        <arg name="paused" value="false"/>
-        <arg name="use_sim_time" value="true"/>
 
 </launch>

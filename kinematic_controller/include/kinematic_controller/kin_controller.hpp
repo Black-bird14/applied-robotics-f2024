@@ -51,6 +51,8 @@ private:
     string cmd_pose_topic;
 
     std_msgs::Float64MultiArray cmd_positions_;
+    VectorXd joint_lower_limits_;
+    VectorXd joint_upper_limits_;
     VectorXd joint_angles_; // Array to store link lengths
     VectorXd q_dots_;
     VectorXd q_dot_cmd_;
@@ -61,8 +63,9 @@ private:
     Vector3d ee_fbk_pose_;
     Matrix3d ee_rotation_;
     Quaterniond  ee_quaternion_;
-    Vector3d angular_vels_ = Vector3d::Zero();
+    Vector3d angular_vels_;
     MatrixXd J_linear_;
+    MatrixXd J_angular_;
     MatrixXd pIJ_linear_;
     MatrixXd J_;
 
