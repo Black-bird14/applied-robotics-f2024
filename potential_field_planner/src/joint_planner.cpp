@@ -79,6 +79,10 @@ void JointPlanner::potentialFields(){
     }
 
   q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
+  for (int i = 0; i < n_joints_; ++i) {
+    ref_vel_.data[i] = q_cmd_[i];
+}
+    ref_vel_pub_.publish(ref_vel_);
 }
 
 void JointPlanner::run() {
