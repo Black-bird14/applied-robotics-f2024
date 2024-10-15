@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <package format="2">
-  <name>kinematic_controller</name>
+  <name>potential_field_planner</name>
   <version>0.0.0</version>
   <description>The potiential_field_planner package</description>
 

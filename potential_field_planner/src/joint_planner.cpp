@@ -1,4 +1,4 @@
-#include "potential_field__planner/joint_planner.hpp"
+#include "potential_field_planner/joint_planner.hpp"
 
 JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh){
    if (!readParameters()) {
@@ -8,13 +8,14 @@ JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh){
     }
   //Number of joints
   n_joints_ = 7;
-  joint_angles_.resize(n_joints_);
+  q_fbk_.resize(n_joints_);
+  q_tar_.resize(n_joints_);
   q_dots_.resize(n_joints_);
-  x_dot_ref_.resize(n_joints_);
-  x_ref_.resize(3);
+  q_dot_ref_.resize(n_joints_);
+  q_cmd_.resize(n_joints_);
 
-  fbK_subscriber_ = nh_.advertise<std_msgs::Float64MultiArray>(ref_pub_topic, 2);
-  jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &JointPlanner::jointState_callback, this);
+  ref_vel_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(ref_pub_topic, 2);
+  fbK_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &JointPlanner::jointState_callback, this);
   ROS_INFO_STREAM("Inverse Kinematic node initialised.");
 
   //ROS_INFO_STREAM("Subscribing to joint state topic: " , pose_sub_topic);
@@ -35,11 +36,11 @@ bool JointPlanner::readParameters() {
         ROS_ERROR("Failed to get 'publish_rate' parameter");
         return false;
     }
-    if (!nh_.getParam("gen3/linear/k_att", k_att)) {
+    if (!nh_.getParam("gen3/joint/k_att", k_att)) {
         ROS_ERROR("Failed to get 'gen3/linear/k_att' parameter");
         return false;
     }
-    if (!nh_.getParam("gen3/linear/max_velocity", max_vel)) {
+    if (!nh_.getParam("gen3/joint/max_velocity", max_vel)) {
         ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
         return false;
     }
@@ -56,17 +57,28 @@ bool JointPlanner::readParameters() {
 void JointPlanner::jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states){
   for (int i = 0; i < n_joints_; ++i) {
         if (i < joint_states->position.size()) { // Check to avoid out-of-bounds access
-            joint_angles_(i) = joint_states->position[i]; // Retrieve joint angles q
+            q_fbk_(i) = joint_states->position[i]; // Retrieve joint angles q
             q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
-    std::cout << "Received Joint States: ";
-for (const auto& pos : joint_states->position) {
-    std::cout << pos << " ";
-}
-std::cout << std::endl;
-  computeForwardKinematics();
+    ROS_INFO_STREAM("Received Joint States: ");
+    ROS_INFO_STREAM("Joint Angles: " << q_fbk_.transpose());
+    ROS_INFO_STREAM("Joint Velocities: " << q_dots_.transpose());
 
+}
+
+void JointPlanner::potentialFields(){
+  for (int i = 0; i < n_joints_; ++i) {
+    q_tar_(i)= default_jts_[i];
+  }
+  q_dot_ref_= k_att*(q_tar_- q_fbk_);//joint velocity to be normalised
+   for (int i = 0; i < q_dot_ref_.size(); ++i) {
+     if (std::abs(q_dot_ref_[i]) > max_vel) {
+       q_dot_ref_[i] = (q_dot_ref_[i] / std::abs(q_dot_ref_[i])) * max_vel;
+        }
+    }
+
+  q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
 }
 
 void JointPlanner::run() {

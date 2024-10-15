@@ -38,6 +38,7 @@ private:
     void computeInverseKinematics();
     void computePseudoInverse(const MatrixXd& J);
 
+    bool received_joint_states_ = false;
     int loop_rate_;
     int k_att;
     bool redundancy;
@@ -54,6 +55,7 @@ private:
     VectorXd joint_lower_limits_;
     VectorXd joint_upper_limits_;
     VectorXd joint_angles_; // Array to store link lengths
+    VectorXd velocities_;
     VectorXd q_dots_;
     VectorXd q_dot_cmd_;
     VectorXd q_cmd_;
