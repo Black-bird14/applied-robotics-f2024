@@ -64,7 +64,7 @@ void JointPlanner::jointState_callback(const sensor_msgs::JointState::ConstPtr& 
     ROS_INFO_STREAM("Received Joint States: ");
     ROS_INFO_STREAM("Joint Angles: " << q_fbk_.transpose());
     ROS_INFO_STREAM("Joint Velocities: " << q_dots_.transpose());
-
+    potentialFields();
 }
 
 void JointPlanner::potentialFields(){
@@ -78,9 +78,9 @@ void JointPlanner::potentialFields(){
         }
     }
 
-  q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
+  //q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
   for (int i = 0; i < n_joints_; ++i) {
-    ref_vel_.data[i] = q_cmd_[i];
+    ref_vel_.data[i] = q_dot_ref_[i];
 }
     ref_vel_pub_.publish(ref_vel_);
 }
