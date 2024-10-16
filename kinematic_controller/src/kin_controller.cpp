@@ -15,6 +15,7 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   J_ = MatrixXd::Zero(6, model_.nv);
   joint_angles_.resize(n_joints_);
   q_dots_.resize(n_joints_);
+  q_dot_0_.resize(n_joints_);
   x_dot_ref_.resize(n_joints_);
   x_ref_.resize(3);
   ee_fbk_pose_= Eigen::Vector3d::Zero();
@@ -22,14 +23,15 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   joint_lower_limits_.resize(n_joints_);
   joint_upper_limits_.resize(n_joints_);
   I_ = Eigen::MatrixXd::Identity(n_joints_, n_joints_);
-
+  pIJ_linear_.resize(n_joints_, 3);  // Assuming the pseudo-inverse for a 7-DOF robot
+  N_.resize(n_joints_, n_joints_);
   ee_pose_pub_ = nh_.advertise<geometry_msgs::Pose>(ee_pose_topic, 2);
   ee_twist_pub_ = nh_.advertise<geometry_msgs::Twist>(ee_twist_topic, 2);
   cmdPos_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(cmd_pose_topic, 2);
   jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &KinematicController::jointState_callback, this);
   reF_subscriber_ = nh_.subscribe(reF_sub_topic, 2, &KinematicController::poseRef_callback, this);
   jVel_subscriber_ = nh_.subscribe(joinT_vel_topic, 2, &KinematicController::jointVel_callback, this);
-  ee_id_ = model_.getJointId("bracelet_link")-1;
+  ee_id_ = model_.getJointId("end_effector_link")-1;
   ROS_INFO_STREAM("Inverse Kinematic node initialised.");
 
 }
@@ -101,7 +103,7 @@ void KinematicController::jointState_callback(const sensor_msgs::JointState::Con
             q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
-  ROS_INFO_STREAM("Received Joint States: ");
+  //ROS_INFO_STREAM("Received Joint States:");
   //ROS_INFO_STREAM("Joint Angles: " << joint_angles_.transpose());
   //ROS_INFO_STREAM("Joint Velocities: " << q_dots_.transpose());
   computeForwardKinematics();
@@ -122,8 +124,6 @@ void KinematicController::computeXdot(){
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
   J_linear_= J_.topRows(3);// Top 3 rows for linear velocity
   x_dots_ = J_linear_ * q_dots_;    // Top 3 rows for linear velocity
-  ROS_INFO_STREAM("Jacobian: \n"<< J_.transpose());
-  ROS_DEBUG("Linear Velocity: [%f, %f, %f]", x_dots_(0), x_dots_(1), x_dots_(2));
 
 }
 void KinematicController::computeForwardKinematics(){
@@ -158,6 +158,7 @@ void KinematicController::computePseudoInverse(const MatrixXd& J) {
     // Compute the pseudo-inverse using complete orthogonal decomposition
     //pIJ_linear_ = J.completeOrthogonalDecomposition().pseudoInverse();
     pIJ_linear_= J_.topRows(3).transpose() *(J_.topRows(3) * J_.topRows(3).transpose()).inverse();
+    ROS_INFO_STREAM("Computed PseudoInverse");
 }
 
 
@@ -169,6 +170,7 @@ void KinematicController::computeInverseKinematics() {
   }
   Vector3d error_pos =x_ref_ - ee_fbk_pose_;
   x_dot_ref_ = k_att * error_pos; // compute the reference/target ee velocity
+  ROS_INFO_STREAM("Computed x_dot_ref_");
   if (x_dot_ref_.norm() > max_vel) {
     x_dot_ref_ = x_dot_ref_ * (max_vel / x_dot_ref_.norm());
   }
@@ -178,9 +180,12 @@ void KinematicController::computeInverseKinematics() {
     }
   else{
     N_ = I_ - (pIJ_linear_*J_linear_);
+    ROS_INFO_STREAM("Computed N");
     q_dot_cmd_ = (pIJ_linear_ * x_dot_ref_) + (N_* q_dot_0_); //add redundancy resolution term
+	ROS_INFO_STREAM("Computed q_dot_cmd");
   }
   q_cmd_ = joint_angles_ + (q_dot_cmd_ / loop_rate_); // compute the command joint positions
+  ROS_INFO_STREAM("Final joint command positions: " << q_cmd_.transpose());
 
   cmd_positions_.data.resize(q_cmd_.size()); // Resize to fit the command positions
   for (size_t i = 0; i < q_cmd_.size(); ++i) {
