@@ -13,6 +13,7 @@ JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh){
   q_dots_.resize(n_joints_);
   q_dot_ref_.resize(n_joints_);
   q_cmd_.resize(n_joints_);
+  ref_vel_.data.resize(n_joints_);
 
   ref_vel_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(ref_pub_topic, 2);
   fbK_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &JointPlanner::jointState_callback, this);
