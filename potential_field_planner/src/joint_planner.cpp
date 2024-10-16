@@ -62,7 +62,7 @@ void JointPlanner::jointState_callback(const sensor_msgs::JointState::ConstPtr& 
             q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
-    ROS_INFO_STREAM("Received Joint States: ");
+    //ROS_INFO_STREAM("Received Joint States: ");
     //ROS_INFO_STREAM("Joint Angles: " << q_fbk_.transpose());
     //ROS_INFO_STREAM("Joint Velocities: " << q_dots_.transpose());
     potentialFields();
@@ -84,6 +84,7 @@ void JointPlanner::potentialFields(){
     ref_vel_.data[i] = q_dot_ref_[i];
 }
     ref_vel_pub_.publish(ref_vel_);
+    ROS_INFO_STREAM("Computed and published joint velocities with potential fields");
 }
 
 void JointPlanner::run() {
