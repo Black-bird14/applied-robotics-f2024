@@ -33,6 +33,7 @@ public:
 private:
     void jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states);
     void poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose);
+    void jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel);
     void computeForwardKinematics();
     void computeXdot();
     void computeInverseKinematics();
@@ -50,6 +51,7 @@ private:
     string jS_sub_topic;
     string reF_sub_topic;
     string cmd_pose_topic;
+    string joinT_vel_topic;
 
     std_msgs::Float64MultiArray cmd_positions_;
     VectorXd joint_lower_limits_;
@@ -58,6 +60,7 @@ private:
     VectorXd velocities_;
     VectorXd q_dots_;
     VectorXd q_dot_cmd_;
+    VectorXd q_dot_0_;
     VectorXd q_cmd_;
     VectorXd x_dots_;
     VectorXd x_dot_ref_;
@@ -70,9 +73,11 @@ private:
     MatrixXd J_angular_;
     MatrixXd pIJ_linear_;
     MatrixXd J_;
+    MatrixXd N_;
+    MatrixXd I_;
 
-    pinocchio::Model model_;  // Pinocchio model object
-    pinocchio::Data data_;    // Pinocchio data object associated with the model
+    pinocchio::Model model_ ;
+    pinocchio::Data data_;
     pinocchio::JointIndex ee_id_;
 
     geometry_msgs::Twist twist_;
@@ -81,6 +86,7 @@ private:
     ros::NodeHandle nh_;
     ros::Subscriber jS_subscriber_;
     ros::Subscriber reF_subscriber_;
+    ros::Subscriber jVel_subscriber_;
     ros::Publisher ee_pose_pub_;
     ros::Publisher ee_twist_pub_;
     ros::Publisher cmdPos_pub_;
