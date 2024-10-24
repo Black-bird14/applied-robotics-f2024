@@ -123,7 +123,7 @@ void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
   J_linear_= J_.topRows(3);// Top 3 rows for linear velocity
-  x_dots_ = J_linear_ * q_dots_;    // Top 3 rows for linear velocity
+  x_dots_ = J_ * q_dots_;    // Top 3 rows for linear velocity
 
 }
 void KinematicController::computeForwardKinematics(){
@@ -147,9 +147,9 @@ void KinematicController::computeForwardKinematics(){
   twist_.linear.y = x_dots_(1);
   twist_.linear.z = x_dots_(2);
 
-  twist_.angular.x = 0;//angular_vels_(0);
-  twist_.angular.y = 0;//angular_vels_(1);
-  twist_.angular.z = 0;//angular_vels_(2);
+  twist_.angular.x = x_dots_(3);//angular_vels_(0);
+  twist_.angular.y = x_dots_(4);//angular_vels_(1);
+  twist_.angular.z = x_dots_(5);//angular_vels_(2);
 
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);

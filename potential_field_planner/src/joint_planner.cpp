@@ -1,6 +1,6 @@
 #include "potential_field_planner/joint_planner.hpp"
 
-JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh){
+JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh), received_states_(false){
    if (!readParameters()) {
      ROS_ERROR("Failed to read parameters. Shutting down node.");
      ros::shutdown();  // Optionally shut down the node if parameter loading fails
@@ -15,9 +15,10 @@ JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh){
   q_cmd_.resize(n_joints_);
   ref_vel_.data.resize(n_joints_);
 
-  ref_vel_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(ref_pub_topic, 2);
+  ref_vel_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(vref_pub_topic, 2);
+  ref_pos_pub_ = nh_.advertise<geometry_msgs::Pose>(pref_pub_topic, 2);
   fbK_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &JointPlanner::jointState_callback, this);
-  ROS_INFO_STREAM("Inverse Kinematic node initialised.");
+  ROS_INFO_STREAM("Joint Planner node initialised.");
 
   //ROS_INFO_STREAM("Subscribing to joint state topic: " , pose_sub_topic);
 }
@@ -28,8 +29,13 @@ bool JointPlanner::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("ref_vel", ref_pub_topic)) {
+    if (!nh_.getParam("ref_vel", vref_pub_topic)) {
         ROS_ERROR("Failed to get 'ref_vel' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("ref_pos", pref_pub_topic)) {
+        ROS_ERROR("Failed to get 'ref_pos' parameter");
         return false;
     }
 
@@ -62,6 +68,7 @@ void JointPlanner::jointState_callback(const sensor_msgs::JointState::ConstPtr& 
             q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
+    received_states_ = true;
     //ROS_INFO_STREAM("Received Joint States: ");
     //ROS_INFO_STREAM("Joint Angles: " << q_fbk_.transpose());
     //ROS_INFO_STREAM("Joint Velocities: " << q_dots_.transpose());
@@ -69,6 +76,10 @@ void JointPlanner::jointState_callback(const sensor_msgs::JointState::ConstPtr& 
 }
 
 void JointPlanner::potentialFields(){
+  if (!received_states_) {
+        ROS_WARN_STREAM("No joint state received yet. Skipping potential fields computation.");
+        return;  // Exit the function early if no joint states are received
+    }
   for (int i = 0; i < n_joints_; ++i) {
     q_tar_(i)= default_jts_[i];
   }
@@ -83,8 +94,15 @@ void JointPlanner::potentialFields(){
   for (int i = 0; i < n_joints_; ++i) {
     ref_vel_.data[i] = q_dot_ref_[i];
 }
+	q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
+    ref_pose_.position.x = q_cmd_(0);
+    ref_pose_.position.y = q_cmd_(1);
+    ref_pose_.position.z = q_cmd_(2);
+    ref_pose_.orientation.x = 0.0;
+    ref_pose_.orientation.y = 0.0;
+    ref_pose_.orientation.z = 0.0;
     ref_vel_pub_.publish(ref_vel_);
-    ROS_INFO_STREAM("Computed and published joint velocities with potential fields");
+   //ROS_INFO_STREAM("Computed and published joint velocities with potential fields");
 }
 
 void JointPlanner::run() {

@@ -1,0 +1,13 @@
+<launch>
+        <rosparam file="$(find kortex_gazebo)/config/gen3_dynamics.yaml" command="load"/>
+        <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
+
+        <param name="ref_vel" value="/gen3/reference/velocity"/>
+        <param name="ref_pos" value="/gen3/reference/position"/>
+
+        <include file="$(find potential_field_planner)/launch/joint_planner.launch"/>
+
+        <node name="joint_controller"  pkg="dynamic_controller" type="joint_controller" output="screen"/>
+        <arg name="paused" value="false"/>
+        <arg name="use_sim_time" value="true"/>
+</launch>

@@ -1,0 +1,4 @@
+#ifndef POSE_CONTROLLER_HPP
+#define POSE_CONTROLLER_HPP
+
+#endif
