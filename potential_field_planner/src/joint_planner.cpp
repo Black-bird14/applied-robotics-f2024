@@ -101,7 +101,9 @@ void JointPlanner::potentialFields(){
     ref_pose_.orientation.x = 0.0;
     ref_pose_.orientation.y = 0.0;
     ref_pose_.orientation.z = 0.0;
+
     ref_vel_pub_.publish(ref_vel_);
+    ref_pos_pub_.publish(ref_pose_);
    //ROS_INFO_STREAM("Computed and published joint velocities with potential fields");
 }
 

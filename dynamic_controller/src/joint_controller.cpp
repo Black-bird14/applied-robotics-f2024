@@ -125,7 +125,6 @@ void JointController::jointVel_callback(const std_msgs::Float64MultiArray::Const
 
 
 bool JointController::setPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res){
-  ROS_INFO("Setting PD request");
   k = req.k;
   d = req.d;
   return true;
