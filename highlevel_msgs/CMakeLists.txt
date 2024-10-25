@@ -13,7 +13,7 @@ find_package(catkin REQUIRED
 
 # Declare ROS service
 add_service_files(
-	FILES 
+	FILES
 		MoveTo.srv
 		SetKD.srv
 )

@@ -2,4 +2,4 @@
 // Created by lex on 23/10/24.
 //
 
-#include "pose_controller.hpp"
+#include "dynamic_controller/pose_controller.hpp"

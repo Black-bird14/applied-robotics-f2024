@@ -1,6 +1,6 @@
 #include "dynamic_controller/joint_controller.hpp"
 
-//TODO: UPDATE CONSTRUCTOR
+
 JointController::JointController(ros::NodeHandle& nh) : nh_(nh){
    if (!readParameters()) {
      ROS_ERROR("Failed to read parameters. Shutting down node.");
@@ -8,32 +8,30 @@ JointController::JointController(ros::NodeHandle& nh) : nh_(nh){
      return;
     }
   pinocchio::urdf::buildModel(urdf_path, model_, false);
-  data_ = Data(model_);  // Create the data object for the model
-
+  data_ = Data(model_);
   //Number of joints
   n_joints_ = model_.nq;
-  // 6x7 jacobian matrix
-  J_ = MatrixXd::Zero(6, model_.nv);
-  joint_angles_.resize(n_joints_);
-  q_dots_.resize(n_joints_);
-  q_dot_0_.resize(n_joints_);
-  x_dot_ref_.resize(n_joints_);
-  x_ref_.resize(3);
-  ee_fbk_pose_= Eigen::Vector3d::Zero();
-  ee_rotation_= Eigen::Matrix3d::Identity();
-  joint_lower_limits_.resize(n_joints_);
-  joint_upper_limits_.resize(n_joints_);
-  I_ = Eigen::MatrixXd::Identity(n_joints_, n_joints_);
-  pIJ_linear_.resize(n_joints_, 3);  // Assuming the pseudo-inverse for a 7-DOF robot
-  N_.resize(n_joints_, n_joints_);
+  q_fbk_.resize(n_joints_);
+  q_ref_.resize(n_joints_);
+  q_dot_fbk_.resize(n_joints_);
+  q_dot_ref_.resize(n_joints_);
+  q_acc_cmd_.resize(n_joints_);
+  q_acc_ref_.resize(n_joints_);
+  q_acc_ref_.setZero();
+  h_.resize(n_joints_);
+  tau_.resize(n_joints_);
+  M_.resize(n_joints_, n_joints_);
+  torques_.data.resize(n_joints_);
 
-  joint_torque_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(cmd_pose_topic, 2);
+  joint_torque_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(jTorque_pub_topic, 2);
+  service_ = nh_.advertiseService("joint_controller/set_joint_pd", &JointController::setPD_callback, this);
   jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &JointController::jointState_callback, this);
   refP_subscriber_ = nh_.subscribe(pref_sub_topic, 2, &JointController::poseRef_callback, this);
   refV_subscriber_ = nh_.subscribe(vref_sub_topic, 2, &JointController::jointVel_callback, this);
   ROS_INFO_STREAM("Joint Controller node initialised.");
 
 }
+
 
 bool JointController::readParameters() {
     ROS_INFO_STREAM("Reading parameters from JointController.");
@@ -66,6 +64,16 @@ bool JointController::readParameters() {
         ROS_ERROR("Failed to get 'publish_rate' parameter");
         return false;
     }
+
+    if (!nh_.getParam("K", k)) {
+        ROS_ERROR("Failed to get 'K' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("D", d)) {
+        ROS_ERROR("Failed to get 'D' parameter");
+        return false;
+    }
 /*
     if (!nh_.getParam("gen3/linear/k_att", k_att)) {
         ROS_ERROR("Failed to get 'gen3/linear/k_att' parameter");
@@ -85,36 +93,65 @@ bool JointController::readParameters() {
     return true;
 }
 
-//TODO: UPDATE CALLBACK
+
 void JointController::jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states){
   for (int i = 0; i < n_joints_; ++i) {
         if (i < joint_states->position.size()) { // Check to avoid out-of-bounds access
-            joint_angles_(i) = joint_states->position[i]; // Retrieve joint angles q
-            q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
+            q_fbk_(i) = joint_states->position[i]; // Retrieve joint angles q
+            q_dot_fbk_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
-  //TODO: THERE MIGHT BE A FUNCTION CALL TO ADD HERE
+    received_joint_states_ = true;
+    pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
+    M_ = data_.M;
+    h_ = data_.nle;
 }
 
-//TODO: UPDATE CALLBACK
+
 void JointController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
-    x_ref_(0) = reference_pose->position.x; //read reference/target position
-    x_ref_(1) = reference_pose->position.y;
-    x_ref_(2) = reference_pose->position.z;
-    computeInverseKinematics(); //compute the command joint angles using IK
+    q_ref_(0) = reference_pose->position.x; //read reference/target position
+    q_ref_(1) = reference_pose->position.y;
+    q_ref_(2) = reference_pose->position.z;
+    received_ref_pose_= true;
 }
+
+
 void JointController::jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel){
-    for (size_t i = 0; i < ref_vel->data.size() && i < q_dot_0_.size(); ++i) {
-        q_dot_0_(i) = ref_vel->data[i];
+    for (size_t i = 0; i < ref_vel->data.size() && i < q_dot_ref_.size(); ++i) {
+        q_dot_ref_(i) = ref_vel->data[i];
     }
+    received_ref_vel_= true;
 }
 
 
+bool JointController::setPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res){
+  ROS_INFO("Setting PD request");
+  k = req.k;
+  d = req.d;
+  return true;
+}
+
+
+void JointController::computeTorques(){
+  q_acc_cmd_ = q_acc_ref_ + d * (q_dot_ref_ - q_dot_fbk_) + k * (q_ref_ - q_fbk_);
+  tau_ = (M_*q_acc_cmd_)+h_;
+
+  for (int i = 0; i < n_joints_; ++i) {
+    torques_.data[i] = tau_(i);
+  }
+  joint_torque_pub_.publish(torques_);
+}
 void JointController::run() {
     ros::Rate rate(loop_rate_);  // Set loop rate
 
     while (ros::ok()) {
         ros::spinOnce();    // Call callbacks if any messages are received
+        // Check if all necessary data has been received
+        if (received_joint_states_ && received_ref_pose_ && received_ref_vel_) {
+            computeTorques();
+            // Reset flags after publishing
+            received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
+        }
         pinocchio::updateGlobalPlacements(model_, data_);// Update frame placements
         rate.sleep();  // Sleep for the remaining time based on the loop rate
     }

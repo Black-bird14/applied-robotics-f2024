@@ -1,2 +1,2 @@
-k: 1 #stiffness
-d: 0.3 #damping
+K: 1 #stiffness
+D: 0.2 #damping

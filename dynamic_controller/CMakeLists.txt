@@ -8,6 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(catkin REQUIRED COMPONENTS
         roscpp
+        highlevel_msgs
         geometry_msgs
         potential_field_planner
         sensor_msgs
@@ -27,6 +28,7 @@ catkin_package(
         LIBRARIES
         CATKIN_DEPENDS
         roscpp
+        highlevel_msgs
         geometry_msgs
         potential_field_planner
         sensor_msgs
@@ -50,5 +52,5 @@ include_directories(
 ## make the executable from src/kin_controller.cpp and other nodes
 add_executable(joint_controller src/joint_controller.cpp)
 target_link_libraries(joint_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})
-add_executable(pose_controller src/pose_controller.cpp)
-target_link_libraries(pose_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})
+#add_executable(pose_controller src/pose_controller.cpp)
+#target_link_libraries(pose_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})

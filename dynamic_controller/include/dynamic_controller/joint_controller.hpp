@@ -15,6 +15,7 @@
 #include <ros/ros.h>
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
+#include <highlevel_msgs/SetKD.h>
 #include <geometry_msgs/Pose.h>
 #include <geometry_msgs/Twist.h>
 #include <sensor_msgs/JointState.h>
@@ -34,40 +35,42 @@ private:
     void jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states);
     void poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose);
     void jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel);
+    void computeTorques();
+    bool setPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
 
     bool received_joint_states_ = false;
+    bool received_ref_pose_ = false;
+    bool received_ref_vel_ = false;
     int loop_rate_;
     int k_att;
     bool redundancy;
     double max_vel;
     int n_joints_;
+    double k;
+    double d;
     string urdf_path;
     string jS_sub_topic;
     string vref_sub_topic;
     string pref_sub_topic;
     string jTorque_pub_topic;
 
-    std_msgs::Float64MultiArray cmd_positions_;
-    VectorXd joint_angles_;
-    VectorXd velocities_;
-    VectorXd q_dots_;
-    VectorXd q_dot_cmd_;
-    VectorXd q_dot_0_;
-    VectorXd q_cmd_;
-    VectorXd x_dots_;
-    VectorXd x_dot_ref_;
-    VectorXd x_ref_;
-    Vector3d ee_fbk_pose_;
-    Matrix3d ee_rotation_;
-    Quaterniond  ee_quaternion_;
-
+    std_msgs::Float64MultiArray torques_;
+    VectorXd q_fbk_;
+    VectorXd q_dot_fbk_;
+    VectorXd q_dot_ref_;
+    VectorXd q_ref_;
+    VectorXd q_acc_cmd_;//q_dot_dot_cmd
+    VectorXd q_acc_ref_;//q_dot_dot_ref
+    VectorXd h_;
+    VectorXd tau_;
+    MatrixXd M_;
 
     pinocchio::Model model_ ;
     pinocchio::Data data_;
     //pinocchio::JointIndex ee_id_;
 
-
     ros::NodeHandle nh_;
+    ros::ServiceServer service_;  // Service server
     ros::Subscriber jS_subscriber_;
     ros::Subscriber refV_subscriber_;
     ros::Subscriber refP_subscriber_;
