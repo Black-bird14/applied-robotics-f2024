@@ -1,7 +1,8 @@
 #include "dynamic_controller/joint_controller.hpp"
 
 
-JointController::JointController(ros::NodeHandle& nh) : nh_(nh){
+JointController::JointController(ros::NodeHandle& nh) : nh_(nh)
+{
    if (!readParameters()) {
      ROS_ERROR("Failed to read parameters. Shutting down node.");
      ros::shutdown();  // Optionally shut down the node if parameter loading fails
@@ -46,7 +47,7 @@ bool JointController::readParameters() {
     }
 
     if (!nh_.getParam("topic_names/cmd_joint_tau", jTorque_pub_topic)) {
-        ROS_ERROR("Failed to get 'topic_names/ref_hand_pose' parameter");
+        ROS_ERROR("Failed to get 'topic_names/cmd_joint_tau' parameter");
         return false;
     }
 
@@ -102,16 +103,17 @@ void JointController::jointState_callback(const sensor_msgs::JointState::ConstPt
         }
     }
     received_joint_states_ = true;
-    pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
-    M_ = data_.M;
-    h_ = data_.nle;
+    //pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
+
 }
 
 
-void JointController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
-    q_ref_(0) = reference_pose->position.x; //read reference/target position
-    q_ref_(1) = reference_pose->position.y;
-    q_ref_(2) = reference_pose->position.z;
+void JointController::poseRef_callback(const std_msgs::Float64MultiArray::ConstPtr& reference_pose){
+    for (int i = 0; i < n_joints_; ++i) {
+        if (i < reference_pose->data.size()) {
+          q_ref_(i) = reference_pose->data[i];
+        }
+    }
     received_ref_pose_= true;
 }
 
@@ -147,6 +149,9 @@ void JointController::run() {
         ros::spinOnce();    // Call callbacks if any messages are received
         // Check if all necessary data has been received
         if (received_joint_states_ && received_ref_pose_ && received_ref_vel_) {
+            pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
+            M_ = data_.M;
+            h_ = data_.nle;
             computeTorques();
             // Reset flags after publishing
             received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;

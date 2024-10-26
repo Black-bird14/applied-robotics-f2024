@@ -33,7 +33,7 @@ public:
     void run();
 private:
     void jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states);
-    void poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose);
+    void poseRef_callback(const std_msgs::Float64MultiArray::ConstPtr& reference_pose);
     void jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel);
     void computeTorques();
     bool setPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);

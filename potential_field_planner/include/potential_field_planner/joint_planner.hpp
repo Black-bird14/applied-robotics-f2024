@@ -32,7 +32,7 @@ private:
     bool received_states_;
 
     std_msgs::Float64MultiArray ref_vel_;
-    geometry_msgs::Pose ref_pose_;
+    std_msgs::Float64MultiArray ref_pose_;
     VectorXd q_fbk_;
     VectorXd q_dots_;
     VectorXd q_tar_;

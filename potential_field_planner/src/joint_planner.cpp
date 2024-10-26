@@ -14,9 +14,10 @@ JointPlanner::JointPlanner(ros::NodeHandle& nh) : nh_(nh), received_states_(fals
   q_dot_ref_.resize(n_joints_);
   q_cmd_.resize(n_joints_);
   ref_vel_.data.resize(n_joints_);
+  ref_pose_.data.resize(n_joints_);
 
   ref_vel_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(vref_pub_topic, 2);
-  ref_pos_pub_ = nh_.advertise<geometry_msgs::Pose>(pref_pub_topic, 2);
+  ref_pos_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(pref_pub_topic, 2);
   fbK_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &JointPlanner::jointState_callback, this);
   ROS_INFO_STREAM("Joint Planner node initialised.");
 
@@ -85,22 +86,19 @@ void JointPlanner::potentialFields(){
   }
   q_dot_ref_= k_att*(q_tar_- q_fbk_);//joint velocity to be normalised
    for (int i = 0; i < q_dot_ref_.size(); ++i) {
-     if (std::abs(q_dot_ref_[i]) > max_vel) {
-       q_dot_ref_[i] = (q_dot_ref_[i] / std::abs(q_dot_ref_[i])) * max_vel;
+     if (q_dot_ref_[i] > max_vel) {
+       q_dot_ref_[i] = max_vel;
+        }
+     else if (q_dot_ref_[i] < -max_vel) {
+          q_dot_ref_[i] = -max_vel;
         }
     }
 
-  //q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
-  for (int i = 0; i < n_joints_; ++i) {
-    ref_vel_.data[i] = q_dot_ref_[i];
-}
 	q_cmd_ = q_fbk_ + (q_dot_ref_/loop_rate_);
-    ref_pose_.position.x = q_cmd_(0);
-    ref_pose_.position.y = q_cmd_(1);
-    ref_pose_.position.z = q_cmd_(2);
-    ref_pose_.orientation.x = 0.0;
-    ref_pose_.orientation.y = 0.0;
-    ref_pose_.orientation.z = 0.0;
+    for (int i = 0; i < n_joints_; ++i) {
+        ref_vel_.data[i] = q_dot_ref_[i];
+        ref_pose_.data[i] = q_cmd_[i];
+    }
 
     ref_vel_pub_.publish(ref_vel_);
     ref_pos_pub_.publish(ref_pose_);
