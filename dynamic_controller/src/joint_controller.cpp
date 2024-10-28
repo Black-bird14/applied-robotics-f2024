@@ -10,6 +10,8 @@ JointController::JointController(ros::NodeHandle& nh) : nh_(nh)
     }
   pinocchio::urdf::buildModel(urdf_path, model_, false);
   data_ = Data(model_);
+  //model_.gravity.linear() = Vector3d(0, 0, -9.81);
+  //model_.gravity.angular().setZero();
   //Number of joints
   n_joints_ = model_.nq;
   q_fbk_.resize(n_joints_);
@@ -152,6 +154,7 @@ void JointController::run() {
             pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
             M_ = data_.M;
             h_ = data_.nle;
+            ROS_INFO_STREAM("nle is: "<<h_);
             computeTorques();
             // Reset flags after publishing
             received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;

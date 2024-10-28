@@ -28,8 +28,7 @@ private:
     double start_time_;
     double current_time_;
     double target_time_;
-    //Eigen::Matrix4d transformation_= Eigen::Matrix4d::Identity();
-    //Eigen::Matrix3d rotation_;
+    vector<double> default_transl_;
     Vector3d target_pos_;
     Vector3d current_pos_;
     Vector3d init_pos_;

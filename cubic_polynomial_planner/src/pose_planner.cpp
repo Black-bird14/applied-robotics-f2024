@@ -9,6 +9,7 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
     nh_.getParam("topic_names/ref_hand_pose", pose_topic);
     nh_.getParam("topic_names/ref_hand_twist", twist_topic);
     nh_.getParam("topic_names/fbk_hand_pose", sub_topic);
+    nh_.getParam("gen3/linear/default", default_transl_);
     service_ = nh_.advertiseService("pose_planner/move_to", &CubicPolynomialPlanner::move_callback, this);
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>(pose_topic, 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>(twist_topic, 2);
@@ -56,7 +57,17 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
 }
 void CubicPolynomialPlanner::update_pose(){
   if (!update_) {
-        return; // Do not publish anything until a valid move is requested
+    //A4--STEP IV
+    geometry_msgs::Pose pose;
+    pose.position.x = default_transl_[0];
+    pose.position.y = default_transl_[1];
+    pose.position.z = default_transl_[2];
+    pose.orientation.x = 0.0;
+    pose.orientation.y = 0.0;
+    pose.orientation.z = 0.0;
+    pose.orientation.w = 1.0;
+    pose_pub_.publish(pose);
+    return; // Do not publish anything until a valid move is requested
     }
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
