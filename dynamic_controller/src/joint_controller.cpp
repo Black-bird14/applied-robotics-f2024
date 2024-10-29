@@ -77,21 +77,6 @@ bool JointController::readParameters() {
         ROS_ERROR("Failed to get 'D' parameter");
         return false;
     }
-/*
-    if (!nh_.getParam("gen3/linear/k_att", k_att)) {
-        ROS_ERROR("Failed to get 'gen3/linear/k_att' parameter");
-        return false;
-    }
-
-    if (!nh_.getParam("gen3/linear/max_velocity", max_vel)) {
-        ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
-        return false;
-    }
-
-    if (!nh_.getParam("controller/with_redundancy", redundancy)) {
-        ROS_ERROR("Failed to get 'controller/with_redundancy' parameter");
-        return false;
-    }*/
 
     return true;
 }

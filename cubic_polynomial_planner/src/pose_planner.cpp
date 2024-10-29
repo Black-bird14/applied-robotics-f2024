@@ -14,6 +14,26 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>(pose_topic, 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>(twist_topic, 2);
     subscriber_ = nh_.subscribe(sub_topic, 2, &CubicPolynomialPlanner::pose_callback, this);
+    //A4--STEP IV
+	geometry_msgs::Pose pose;
+	pose.position.x = default_transl_[0];
+	pose.position.y = default_transl_[1];
+	pose.position.z = default_transl_[2];
+	pose.orientation.x = 0.0;
+	pose.orientation.y = 0.0;
+	pose.orientation.z = 0.0;
+	pose.orientation.w = 1.0;
+
+	geometry_msgs::Twist twist;
+	twist.linear.x = 0.0;
+	twist.linear.y = 0.0;
+	twist.linear.z = 0.0;
+	twist.angular.x = 0.0;
+	twist.angular.y = 0.0;
+	twist.angular.z = 0.0;
+
+	pose_pub_.publish(pose);
+	twist_pub_.publish(twist);
     ROS_INFO_STREAM("Node initialised.");
 }
 

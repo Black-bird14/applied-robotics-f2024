@@ -1,2 +1,6 @@
-K: 60 #stiffness
-D: 6 #damping
+joints:
+  K: 60 #stiffness
+  D: 6 #damping
+task:
+  K: 1
+  D: 0.2

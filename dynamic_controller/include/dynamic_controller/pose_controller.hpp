@@ -1,4 +1,123 @@
 #ifndef POSE_CONTROLLER_HPP
 #define POSE_CONTROLLER_HPP
 
+#include <pinocchio/multibody/model.hpp>
+#include <pinocchio/multibody/data.hpp>
+#include <pinocchio/parsers/urdf.hpp>
+#include <pinocchio/spatial/explog.hpp>
+#include <pinocchio/algorithm/kinematics.hpp>
+#include <pinocchio/algorithm/jacobian.hpp>
+#include <pinocchio/fwd.hpp>
+#include <pinocchio/algorithm/compute-all-terms.hpp>
+#include "pinocchio/algorithm/joint-configuration.hpp"
+#include <pinocchio/math/rpy.hpp>
+
+#include <ros/ros.h>
+#include <Eigen/Dense>
+#include <Eigen/Geometry>
+#include <highlevel_msgs/SetKD.h>
+#include <geometry_msgs/Pose.h>
+#include <geometry_msgs/Twist.h>
+#include <sensor_msgs/JointState.h>
+#include <std_msgs/Float64MultiArray.h>
+#include <cmath>
+
+using namespace std;
+using namespace Eigen;
+using namespace pinocchio;
+
+class PoseController{
+public:
+    PoseController(ros::NodeHandle& nh);
+    bool readParameters();
+    void run();
+private:
+    void jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states);
+    void poseRef_callback(const std_msgs::Float64MultiArray::ConstPtr& reference_pose);
+    void jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel);
+    void ee_poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose);
+    void ee_twistRef_callback(const geometry_msgs::Twist::ConstPtr& reference_twist);
+
+    void computeForwardKinematics();
+    void computeXdot();
+    void computePseudoInverse(const MatrixXd& J);
+
+    void computeX_acc_cmd();
+    void computeTorques();
+    void computeWrench();
+    bool setLin_PD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
+    bool set_PD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
+
+
+    bool received_joint_states_ = false;
+    bool received_ref_pose_ = false;
+    bool received_ref_vel_ = false;
+    int loop_rate_;
+    bool redundancy;
+    double max_vel;
+    int n_joints_;
+    double k_task;
+    double d_task;
+    double k_joint;
+    double d_joint;
+    string urdf_path;
+    string jS_sub_topic;
+    string vref_sub_topic;
+    string pref_sub_topic;
+    string xdot_ref_sub_topic;
+    string xref_sub_topic;
+    string fbkT_pub_topic;
+    string fbkP_pub_topic;
+    string jTorque_pub_topic;
+
+    std_msgs::Float64MultiArray torques_;
+    Vector3d ee_fbk_pose_;
+    Matrix3d ee_rotation_;
+    Quaterniond  ee_quaternion_;
+
+    MatrixXd J_linear_;
+    MatrixXd pIJT_linear_;//pseudo inverse of transpose Jacobian
+    MatrixXd J_;
+    MatrixXd I_;
+    VectorXd x_dot_fbk_;
+    VectorXd x_dot_ref_;
+    VectorXd x_ref_;
+    VectorXd x_fbk_;
+
+    VectorXd q_fbk_;
+    VectorXd q_dot_fbk_;
+    VectorXd q_dot_ref_;
+    VectorXd q_ref_;
+    VectorXd x_acc_cmd_;//q_dot_dot_cmd
+    VectorXd x_acc_ref_;//q_dot_dot_ref
+    VectorXd h_;
+    VectorXd tau_;
+    MatrixXd M_;
+
+    MatrixXd lambda_;
+    VectorXd ee_wrench_;
+    VectorXd eta_;
+    MatrixXd Minv_;
+    VectorXd tau_joint_;
+    VectorXd tau_task_;
+    VectorXd tau_null_;
+    MatrixXd P_;
+
+    pinocchio::Model model_ ;
+    pinocchio::Data data_;
+    pinocchio::JointIndex ee_id_;
+
+    geometry_msgs::Twist twist_;
+    geometry_msgs::Pose pose_;
+
+    ros::NodeHandle nh_;
+    ros::ServiceServer Jservice_;
+    ros::ServiceServer Eservice_;
+    ros::Subscriber jS_subscriber_;
+    ros::Subscriber refV_subscriber_;
+    ros::Subscriber refP_subscriber_;
+    ros::Publisher joint_torque_pub_;
+
+};
+
 #endif
