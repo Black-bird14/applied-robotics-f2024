@@ -154,7 +154,7 @@ void KinematicController::computeForwardKinematics(){
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
 }
-void KinematicController::computePseudoInverse(const MatrixXd& J) {
+void KinematicController::computePseudoInverse() {
     // Compute the pseudo-inverse using complete orthogonal decomposition
     //pIJ_linear_ = J.completeOrthogonalDecomposition().pseudoInverse();
     pIJ_linear_= J_.topRows(3).transpose() *(J_.topRows(3) * J_.topRows(3).transpose()).inverse();
@@ -163,7 +163,7 @@ void KinematicController::computePseudoInverse(const MatrixXd& J) {
 
 
 void KinematicController::computeInverseKinematics() {
-  computePseudoInverse(J_linear_); // compute the jacobian pseudo inverse
+  computePseudoInverse(); // compute the jacobian pseudo inverse
 
   if (x_dot_ref_.size() != n_joints_) {
     x_dot_ref_.resize(n_joints_); // Resize if necessary

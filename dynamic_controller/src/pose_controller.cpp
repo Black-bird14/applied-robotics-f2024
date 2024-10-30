@@ -22,13 +22,30 @@ PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
   q_acc_cmd_.resize(n_joints_);
   q_acc_ref_.resize(n_joints_);
   q_acc_ref_.setZero();
+  x_fbk_.resize(n_joints_);
+  x_ref_.resize(n_joints_);
+  x_dot_fbk_.resize(6);
+  x_dot_ref_.resize(6);
+  x_acc_cmd_.resize(6);
+  x_acc_ref_.resize(6);
+  x_acc_ref_.setZero();
   h_.resize(n_joints_);
+  eta_.resize(n_joints_);
+  ee_wrench_.resize(n_joints_);
   tau_.resize(n_joints_);
+  tau_joint_.resize(n_joints_);
+  tau_null_.resize(n_joints_);
+  tau_task_.resize(n_joints_);
   M_.resize(n_joints_, n_joints_);
+  I_ = Eigen::MatrixXd::Identity(n_joints_, n_joints_);
   torques_.data.resize(n_joints_);
+  ee_id_ = model_.getJointId("end_effector_link")-1;
 
   joint_torque_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(jTorque_pub_topic, 2);
-  service_ = nh_.advertiseService("joint_controller/set_joint_pd", &PoseController::setPD_callback, this);
+  ee_pose_pub_ = nh_.advertise<geometry_msgs::Pose>(ee_pose_topic, 2);
+  ee_twist_pub_ = nh_.advertise<geometry_msgs::Twist>(ee_twist_topic, 2);
+  Jservice_ = nh_.advertiseService("pose_controller/set_joint_pd", &PoseController::setPD_callback, this);
+  Eservice_ = nh_.advertiseService("pose_controller/set_linear_pd", &PoseController::set_LinPD_callback, this);
   jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &PoseController::jointState_callback, this);
   refP_subscriber_ = nh_.subscribe(pref_sub_topic, 2, &PoseController::poseRef_callback, this);
   refV_subscriber_ = nh_.subscribe(vref_sub_topic, 2, &PoseController::jointVel_callback, this);
@@ -41,6 +58,16 @@ bool PoseController::readParameters() {
     ROS_INFO_STREAM("Reading parameters from PoseController.");
     if (!nh_.getParam("gen3/urdf_file_name", urdf_path)) {
         ROS_ERROR("Failed to get 'gen3/urdf_file_name' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("topic_names/fbk_hand_pose", ee_pose_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/fbk_hand_pose' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("topic_names/fbk_hand_twist", ee_twist_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/fbk_hand_twist' parameter");
         return false;
     }
 
@@ -109,11 +136,13 @@ void PoseController::jointState_callback(const sensor_msgs::JointState::ConstPtr
         if (i < joint_states->position.size()) { // Check to avoid out-of-bounds access
             q_fbk_(i) = joint_states->position[i]; // Retrieve joint angles q
             q_dot_fbk_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
-            tau_joint_(i) = joint_states -> effort[i]; // retrieve joint torques
         }
     }
     received_joint_states_ = true;
-
+    computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
+    M_ = data_.M;
+    h_ = data_.nle;
+    computeForwardKinematics();
 }
 
 
@@ -136,12 +165,23 @@ void PoseController::jointVel_callback(const std_msgs::Float64MultiArray::ConstP
 
 
 void PoseController::ee_poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose) {
-  //TODO: populate
+  x_ref_(0) = reference_pose->position.x;
+  x_ref_(1) = reference_pose->position.y;
+  x_ref_(2) = reference_pose->position.z;
+  x_ref_(3) = reference_pose->orientation.x;
+  x_ref_(4) = reference_pose->orientation.y;
+  x_ref_(5) = reference_pose->orientation.z;
+  x_ref_(6) = reference_pose->orientation.w;
 }
 
 
 void PoseController::ee_twistRef_callback(const geometry_msgs::Twist::ConstPtr& reference_twist) {
-    //TODO: populate too
+    x_dot_ref_(0) = reference_twist->linear.x;
+    x_dot_ref_(1) = reference_twist->linear.y;
+    x_dot_ref_(2) = reference_twist->linear.z;
+    x_dot_ref_(3) = reference_twist->angular.x;
+    x_dot_ref_(4) = reference_twist->angular.y;
+    x_dot_ref_(5) = reference_twist->angular.z;
 }
 
 
@@ -156,7 +196,8 @@ bool PoseController::setPD_callback(highlevel_msgs::SetKD::Request  &req, highle
   }
 }
 
-bool PoseController::setLin_PD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res){
+
+bool PoseController::set_LinPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res){
    if (req.k < 0 || req.d < 0) {
         return false;
     }
@@ -165,17 +206,100 @@ bool PoseController::setLin_PD_callback(highlevel_msgs::SetKD::Request  &req, hi
       d_task = req.d;
       return true;
 }
+}
 
-//TODO: "IMPORT" FORWARD KINEMATICS HELPERS FROM KIN CONTROLLER (THEY ALR IN HPP ;) )
-//TODO: THIS IS GONNA HAVE TO CHANGE SOMEWHAT DRASTICALLY
+
+void PoseController::computePseudoInverse() {
+    // Compute pseudo-inverse for the linear portion J
+    pIJ_linear_ = J_linear_.transpose() * (J_linear_ * J_linear_.transpose()).inverse();
+    // Transpose the full Jacobian
+    MatrixXd JT = J_.transpose();
+
+    // Extract the linear portion of the transposed Jacobian (top 3 rows of J^T)
+    JT_linear_ = JT.topRows(3);
+
+    // Compute the pseudo-inverse for the transposed linear portion of J
+    pIJT_linear_ = JT_linear_ * (JT_linear_.transpose() * JT_linear_).inverse();
+    ROS_INFO_STREAM("Computed Pseudo-Inverses");
+}
+
+
+void PoseController::computeXdot(){
+  //computeJointJacobians(model_, data_);
+  getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
+  J_linear_ = J_.topRows(3);// Top 3 rows for linear velocity
+  x_dot_fbk_ = J_ * q_dot_fbk_;    // Top 3 rows for linear velocity
+}
+
+
+void PoseController::computeForwardKinematics(){
+  forwardKinematics(model_, data_, q_fbk_, q_dot_fbk_);
+  ee_fbk_pose_ = data_.oMi[ee_id_].translation();
+  ee_rotation_ = data_.oMi[ee_id_].rotation();
+  ee_quaternion_.coeffs() = Eigen::Quaterniond(ee_rotation_).coeffs();
+  ee_quaternion_.normalize();
+  pose_.position.x = ee_fbk_pose_(0);
+  pose_.position.y = ee_fbk_pose_(1);
+  pose_.position.z = ee_fbk_pose_(2);
+
+  pose_.orientation.x =  ee_quaternion_.coeffs()(0);
+  pose_.orientation.y = ee_quaternion_.coeffs()(1);
+  pose_.orientation.z = ee_quaternion_.coeffs()(2);
+  pose_.orientation.w = ee_quaternion_.coeffs()(3);
+
+  //Compute the twist
+  computeXdot();
+  twist_.linear.x = x_dot_fbk_(0);
+  twist_.linear.y = x_dot_fbk_(1);
+  twist_.linear.z = x_dot_fbk_(2);
+
+  twist_.angular.x = x_dot_fbk_(3);
+  twist_.angular.y = x_dot_fbk_(4);
+  twist_.angular.z = x_dot_fbk_(5);
+
+  ee_pose_pub_.publish(pose_);
+  ee_twist_pub_.publish(twist_);
+  computeWrench();
+}
+
+
+void PoseController::computeX_acc_cmd(){
+	x_acc_cmd_ = x_acc_ref_ + d_task * (x_dot_ref_ - x_dot_fbk_) + k_task * (x_ref_ - x_fbk_);
+}
+
+
+void PoseController::computeWrench(){
+  getJointJacobianTimeVariation(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_dot_);
+  computePseudoInverse();
+  computeX_acc_cmd();
+  lambda_ = pIJT_linear_ * M_ * pIJ_linear_;
+  eta_ = pIJT_linear_ * h_ - (J_dot_topRows(3) * q_dot_fbk_);
+  ee_wrench_ = lambda_ * x_acc_cmd_ + eta_;
+  computeTorques();
+}
+
+//TODO: THEORETICALLY ALL THIS SHOULD WORK
 void PoseController::computeTorques(){
-  q_acc_cmd_ = q_acc_ref_ + d * (q_dot_ref_ - q_dot_fbk_) + k * (q_ref_ - q_fbk_);
-  tau_ = (M_*q_acc_cmd_)+h_;
-
-  for (int i = 0; i < n_joints_; ++i) {
+  if (received_joint_states_ && received_ref_pose_ && received_ref_vel_) {
+    if(!redundancy){ //without
+      tau_ = J_.transpose().topRows(3) * ee_wrench_;
+    }
+    else{
+      q_acc_cmd_ = q_acc_ref_ + d_joint * (q_dot_ref_ - q_dot_fbk_) + k_joint * (q_ref_ - q_fbk_);
+      tau_joint_ = (M_*q_acc_cmd_)+h_;
+      P_ = I_ - (J_.transpose().topRows(3) * (J_linear_* M_.inverse()* J_.transpose().topRows(3))* J_linear_*M_.inverse();
+      tau_task_ = J_.transpose().topRows(3) * ee_wrench_;
+      tau_null_ = P_ * tau_joint_;
+      tau_ = tau_task_ + tau_null_;
+    }
+    for (int i = 0; i < n_joints_; ++i) {
     torques_.data[i] = tau_(i);
   }
   joint_torque_pub_.publish(torques_);
+  }
+  else{
+    ROS_WARN("Did not received all necessary data yet.");
+  }
 }
 
 
@@ -184,15 +308,6 @@ void PoseController::run() {
 
     while (ros::ok()) {
         ros::spinOnce();    // Call callbacks if any messages are received
-        // Check if all necessary data has been received
-        if (received_joint_states_ && received_ref_pose_ && received_ref_vel_) {
-            pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
-            M_ = data_.M;
-            h_ = data_.nle;
-            ROS_INFO_STREAM("nle is: "<<h_);
-            computeTorques();//TODO: COMEBACK HERE AND DETERMINE WHICH FN CALL SHOULD BE HERE
-            // Reset flags after publishing
-            received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
         }
         pinocchio::updateGlobalPlacements(model_, data_);// Update frame placements
         rate.sleep();  // Sleep for the remaining time based on the loop rate

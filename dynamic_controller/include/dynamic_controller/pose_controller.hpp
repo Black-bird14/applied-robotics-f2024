@@ -37,17 +37,16 @@ private:
     void jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel);
     void ee_poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose);
     void ee_twistRef_callback(const geometry_msgs::Twist::ConstPtr& reference_twist);
+    bool set_LinPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
+    bool setPD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
 
     void computeForwardKinematics();
     void computeXdot();
-    void computePseudoInverse(const MatrixXd& J);
+    void computePseudoInverse();
 
     void computeX_acc_cmd();
     void computeTorques();
     void computeWrench();
-    bool setLin_PD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
-    bool set_PD_callback(highlevel_msgs::SetKD::Request  &req, highlevel_msgs::SetKD::Response &res);
-
 
     bool received_joint_states_ = false;
     bool received_ref_pose_ = false;
@@ -68,6 +67,8 @@ private:
     string xref_sub_topic;
     string fbkT_pub_topic;
     string fbkP_pub_topic;
+    string ee_pose_topic;
+    string ee_twist_topic;
     string jTorque_pub_topic;
 
     std_msgs::Float64MultiArray torques_;
@@ -76,8 +77,11 @@ private:
     Quaterniond  ee_quaternion_;
 
     MatrixXd J_linear_;
+    MatrixXd JT_linear_;
+    MatrixXd pIJ_linear_;
     MatrixXd pIJT_linear_;//pseudo inverse of transpose Jacobian
     MatrixXd J_;
+    MatrixXd J_dot_;
     MatrixXd I_;
     VectorXd x_dot_fbk_;
     VectorXd x_dot_ref_;
@@ -88,8 +92,10 @@ private:
     VectorXd q_dot_fbk_;
     VectorXd q_dot_ref_;
     VectorXd q_ref_;
-    VectorXd x_acc_cmd_;//q_dot_dot_cmd
-    VectorXd x_acc_ref_;//q_dot_dot_ref
+    VectorXd q_acc_cmd_;//q_dot_dot_cmd
+    VectorXd q_acc_ref_;//q_dot_dot_ref
+    VectorXd x_acc_cmd_;//x_dot_dot_cmd
+    VectorXd x_acc_ref_;//x_dot_dot_ref
     VectorXd h_;
     VectorXd tau_;
     MatrixXd M_;
@@ -116,6 +122,8 @@ private:
     ros::Subscriber jS_subscriber_;
     ros::Subscriber refV_subscriber_;
     ros::Subscriber refP_subscriber_;
+    ros::Publisher ee_pose_pub_;
+    ros::Publisher ee_twist_pub_;
     ros::Publisher joint_torque_pub_;
 
 };

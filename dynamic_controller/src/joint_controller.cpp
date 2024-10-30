@@ -68,12 +68,12 @@ bool JointController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("K", k)) {
+    if (!nh_.getParam("joints/K", k)) {
         ROS_ERROR("Failed to get 'K' parameter");
         return false;
     }
 
-    if (!nh_.getParam("D", d)) {
+    if (!nh_.getParam("joints/D", d)) {
         ROS_ERROR("Failed to get 'D' parameter");
         return false;
     }

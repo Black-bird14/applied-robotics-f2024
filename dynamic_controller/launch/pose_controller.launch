@@ -1,0 +1,14 @@
+<launch>
+        <rosparam file="$(find kortex_gazebo)/config/gen3_dynamics.yaml" command="load"/>
+        <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
+        <rosparam file="$(find dynamic_controller)/config/joint_control_params.yaml" command="load"/>
+
+        <param name="ref_vel" value="/gen3/reference/velocity"/>
+        <param name="ref_pos" value="/gen3/reference/position"/>
+
+        <include file="$(find cubic_polynomial_planner)/launch/pose_planner.launch"/>
+
+        <node name="pose_controller"  pkg="dynamic_controller" type="pose_controller" output="screen"/>
+        <arg name="paused" value="false"/>
+        <arg name="use_sim_time" value="true"/>
+</launch>

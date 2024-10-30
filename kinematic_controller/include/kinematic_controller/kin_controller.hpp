@@ -37,7 +37,7 @@ private:
     void computeForwardKinematics();
     void computeXdot();
     void computeInverseKinematics();
-    void computePseudoInverse(const MatrixXd& J);
+    void computePseudoInverse();
 
     bool received_joint_states_ = false;
     int loop_rate_;

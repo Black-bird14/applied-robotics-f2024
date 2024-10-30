@@ -10,6 +10,7 @@ find_package(catkin REQUIRED COMPONENTS
         roscpp
         highlevel_msgs
         geometry_msgs
+        cubic_polynomial_planner
         potential_field_planner
         sensor_msgs
         std_msgs
@@ -30,6 +31,7 @@ catkin_package(
         roscpp
         highlevel_msgs
         geometry_msgs
+        cubic_polynomial_planner
         potential_field_planner
         sensor_msgs
         std_msgs
@@ -52,5 +54,5 @@ include_directories(
 ## make the executable from src/kin_controller.cpp and other nodes
 add_executable(joint_controller src/joint_controller.cpp)
 target_link_libraries(joint_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})
-#add_executable(pose_controller src/pose_controller.cpp)
-#target_link_libraries(pose_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})
+add_executable(pose_controller src/pose_controller.cpp)
+target_link_libraries(pose_controller ${catkin_LIBRARIES} ${pinocchio_LIBRARIES})
