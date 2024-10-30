@@ -273,7 +273,7 @@ void PoseController::computeWrench(){
   computePseudoInverse();
   computeX_acc_cmd();
   lambda_ = pIJT_linear_ * M_ * pIJ_linear_;
-  eta_ = pIJT_linear_ * h_ - (J_dot_topRows(3) * q_dot_fbk_);
+  eta_ = pIJT_linear_ * h_ - (J_dot_.topRows(3) * q_dot_fbk_);
   ee_wrench_ = lambda_ * x_acc_cmd_ + eta_;
   computeTorques();
 }
@@ -287,15 +287,15 @@ void PoseController::computeTorques(){
     else{
       q_acc_cmd_ = q_acc_ref_ + d_joint * (q_dot_ref_ - q_dot_fbk_) + k_joint * (q_ref_ - q_fbk_);
       tau_joint_ = (M_*q_acc_cmd_)+h_;
-      P_ = I_ - (J_.transpose().topRows(3) * (J_linear_* M_.inverse()* J_.transpose().topRows(3))* J_linear_*M_.inverse();
+      P_ = I_ - (J_.transpose().topRows(3) * (J_linear_* M_.inverse()* J_.transpose().topRows(3)).inverse())* J_linear_*M_.inverse();
       tau_task_ = J_.transpose().topRows(3) * ee_wrench_;
       tau_null_ = P_ * tau_joint_;
       tau_ = tau_task_ + tau_null_;
     }
     for (int i = 0; i < n_joints_; ++i) {
     torques_.data[i] = tau_(i);
-  }
-  joint_torque_pub_.publish(torques_);
+      }
+    joint_torque_pub_.publish(torques_);
   }
   else{
     ROS_WARN("Did not received all necessary data yet.");
@@ -308,7 +308,6 @@ void PoseController::run() {
 
     while (ros::ok()) {
         ros::spinOnce();    // Call callbacks if any messages are received
-        }
         pinocchio::updateGlobalPlacements(model_, data_);// Update frame placements
         rate.sleep();  // Sleep for the remaining time based on the loop rate
     }
