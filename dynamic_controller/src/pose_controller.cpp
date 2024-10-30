@@ -15,6 +15,10 @@ PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
   //model_.gravity.angular().setZero();
   //Number of joints
   n_joints_ = model_.nq;
+  J_ = MatrixXd::Zero(6, model_.nv);
+  J_dot_ = MatrixXd::Zero(6, model_.nv);
+  pIJ_linear_.resize(n_joints_, 3);
+  pIJT_linear_.resize(3, n_joints_);
   q_fbk_.resize(n_joints_);
   q_ref_.resize(n_joints_);
   q_dot_fbk_.resize(n_joints_);
@@ -22,8 +26,8 @@ PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
   q_acc_cmd_.resize(n_joints_);
   q_acc_ref_.resize(n_joints_);
   q_acc_ref_.setZero();
-  x_fbk_.resize(n_joints_);
-  x_ref_.resize(n_joints_);
+  x_fbk_.resize(6);
+  x_ref_.resize(6);
   x_dot_fbk_.resize(6);
   x_dot_ref_.resize(6);
   x_acc_cmd_.resize(6);
@@ -49,7 +53,7 @@ PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
   jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &PoseController::jointState_callback, this);
   refP_subscriber_ = nh_.subscribe(pref_sub_topic, 2, &PoseController::poseRef_callback, this);
   refV_subscriber_ = nh_.subscribe(vref_sub_topic, 2, &PoseController::jointVel_callback, this);
-  ROS_INFO_STREAM("Joint Controller node initialised.");
+  ROS_INFO_STREAM("Pose Controller node initialised.");
 
 }
 
@@ -212,14 +216,16 @@ bool PoseController::set_LinPD_callback(highlevel_msgs::SetKD::Request  &req, hi
 void PoseController::computePseudoInverse() {
     // Compute pseudo-inverse for the linear portion J
     pIJ_linear_ = J_linear_.transpose() * (J_linear_ * J_linear_.transpose()).inverse();
+    ROS_DEBUG("J_linear_ size: %ld x %ld", J_linear_.rows(), J_linear_.cols());
     // Transpose the full Jacobian
     MatrixXd JT = J_.transpose();
 
     // Extract the linear portion of the transposed Jacobian (top 3 rows of J^T)
-    JT_linear_ = JT.topRows(3);
+    JT_linear_ = JT.leftCols(3);
 
     // Compute the pseudo-inverse for the transposed linear portion of J
-    pIJT_linear_ = JT_linear_ * (JT_linear_.transpose() * JT_linear_).inverse();
+    ROS_DEBUG("JT_linear_ size: %ld x %ld", JT_linear_.rows(), JT_linear_.cols());
+    pIJT_linear_ = J_linear_ * (JT_linear_ * J_linear_).inverse();
     ROS_INFO_STREAM("Computed Pseudo-Inverses");
 }
 
@@ -264,7 +270,13 @@ void PoseController::computeForwardKinematics(){
 
 
 void PoseController::computeX_acc_cmd(){
+    ROS_DEBUG("x_acc_ref_ size: %ld", x_acc_ref_.size());
+    ROS_DEBUG("x_dot_ref_ size: %ld", x_dot_ref_.size());
+    ROS_DEBUG("x_dot_fbk_ size: %ld", x_dot_fbk_.size());
+    ROS_DEBUG("x_ref_ size: %ld", x_ref_.size());
+    ROS_DEBUG("x_fbk_ size: %ld", x_fbk_.size());
 	x_acc_cmd_ = x_acc_ref_ + d_task * (x_dot_ref_ - x_dot_fbk_) + k_task * (x_ref_ - x_fbk_);
+    ROS_DEBUG("Computed x dot dot cmd");
 }
 
 
@@ -272,9 +284,20 @@ void PoseController::computeWrench(){
   getJointJacobianTimeVariation(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_dot_);
   computePseudoInverse();
   computeX_acc_cmd();
+    ROS_DEBUG("pIJT_linear_ size: %ld x %ld", pIJT_linear_.rows(), pIJT_linear_.cols());
+    ROS_DEBUG("M_ size: %ld x %ld", M_.rows(), M_.cols());
+    ROS_DEBUG("pIJ_linear_ size: %ld x %ld", pIJ_linear_.rows(), pIJ_linear_.cols());
+
   lambda_ = pIJT_linear_ * M_ * pIJ_linear_;
+  ROS_DEBUG("Computed lambda");
   eta_ = pIJT_linear_ * h_ - (J_dot_.topRows(3) * q_dot_fbk_);
-  ee_wrench_ = lambda_ * x_acc_cmd_ + eta_;
+  ROS_DEBUG("Computed eta");
+    ROS_DEBUG("lambda_ size: %ld x %ld", lambda_.rows(), lambda_.cols());
+    ROS_DEBUG("x_acc_cmd_ size: %ld x %ld", x_acc_cmd_.rows(), x_acc_cmd_.cols());
+    ROS_DEBUG("eta_ size: %ld x %ld", eta_.rows(), eta_.cols());
+
+  ee_wrench_ = lambda_ * x_acc_cmd_.head<3>() + eta_;
+  ROS_DEBUG("Computed wrench");
   computeTorques();
 }
 
@@ -284,13 +307,23 @@ void PoseController::computeTorques(){
     if(!redundancy){ //without
       tau_ = J_.transpose().topRows(3) * ee_wrench_;
     }
-    else{
+    else{//with
       q_acc_cmd_ = q_acc_ref_ + d_joint * (q_dot_ref_ - q_dot_fbk_) + k_joint * (q_ref_ - q_fbk_);
+        ROS_DEBUG("Computed q_acc_cmd");
       tau_joint_ = (M_*q_acc_cmd_)+h_;
-      P_ = I_ - (J_.transpose().topRows(3) * (J_linear_* M_.inverse()* J_.transpose().topRows(3)).inverse())* J_linear_*M_.inverse();
-      tau_task_ = J_.transpose().topRows(3) * ee_wrench_;
+        ROS_DEBUG("Computed tau_joint_");
+        ROS_DEBUG("q_acc_cmd_ size: %d", q_acc_cmd_.size()); // Ensure this is 7
+        ROS_DEBUG("tau_joint_ size: %d", tau_joint_.size()); // Should be 7
+        ROS_DEBUG("Inverse size: %d x %d", (J_linear_ * M_.inverse() * JT_linear_).inverse().rows(), (J_linear_ * M_.inverse() * JT_linear_).inverse().cols());
+      P_ = I_ - (JT_linear_ * (J_linear_* M_.inverse()* JT_linear_).inverse())* J_linear_*M_.inverse();
+      ROS_DEBUG("Computed P_");
+        ROS_DEBUG("P_ size: %d x %d", P_.rows(), P_.cols()); // Should be 7 x 7
+      tau_task_ = JT_linear_ * ee_wrench_;
+      ROS_DEBUG("Computed tau_task_");
       tau_null_ = P_ * tau_joint_;
+      ROS_DEBUG("Computed tau_null_");
       tau_ = tau_task_ + tau_null_;
+      ROS_DEBUG("Computed tau_");
     }
     for (int i = 0; i < n_joints_; ++i) {
     torques_.data[i] = tau_(i);

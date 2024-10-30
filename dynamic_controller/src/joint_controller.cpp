@@ -139,7 +139,6 @@ void JointController::run() {
             pinocchio::computeAllTerms(model_, data_, q_fbk_, q_dot_fbk_);
             M_ = data_.M;
             h_ = data_.nle;
-            ROS_INFO_STREAM("nle is: "<<h_);
             computeTorques();
             // Reset flags after publishing
             received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
