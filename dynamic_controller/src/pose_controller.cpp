@@ -235,7 +235,8 @@ void PoseController::computePseudoInverse() {
     JT_linear_ = JT.leftCols(3);
 
     // Compute the pseudo-inverse for the transposed linear portion of J
-    pIJT_linear_ = J_linear_ * (JT_linear_ * J_linear_).inverse();
+    //pIJT_linear_ = J_linear_ * (JT_linear_ * J_linear_).inverse();
+    pIJT_linear_ = pIJ_linear_.transpose();
     ROS_INFO_STREAM("Computed Pseudo-Inverses");
 }
 
