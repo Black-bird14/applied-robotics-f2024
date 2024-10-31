@@ -301,7 +301,7 @@ void PoseController::computeWrench(){
 
   lambda_ = pIJT_linear_ * M_ * pIJ_linear_;
   ROS_DEBUG("Computed lambda");
-  eta_ = pIJT_linear_ * h_ - (J_dot_.topRows(3) * q_dot_fbk_);
+  eta_ = pIJT_linear_ * h_ - (lambda_*J_dot_.topRows(3) * q_dot_fbk_);
   ROS_DEBUG("Computed eta");
     ROS_DEBUG("lambda_ size: %ld x %ld", lambda_.rows(), lambda_.cols());
     ROS_DEBUG("x_acc_cmd_ size: %ld x %ld", x_acc_cmd_.rows(), x_acc_cmd_.cols());
