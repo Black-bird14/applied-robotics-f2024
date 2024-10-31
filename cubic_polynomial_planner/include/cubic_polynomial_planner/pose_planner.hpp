@@ -24,7 +24,7 @@ private:
     ros::Publisher pose_pub_;
     ros::Publisher twist_pub_;
     ros::NodeHandle& nh_;
-    bool update_=false;
+    bool update_;
     double start_time_;
     double current_time_;
     double target_time_;

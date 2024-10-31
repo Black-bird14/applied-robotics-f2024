@@ -3,8 +3,6 @@
         <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
         <rosparam file="$(find dynamic_controller)/config/joint_control_params.yaml" command="load"/>
 
-        <param name="ref_vel" value="/gen3/reference/velocity"/>
-        <param name="ref_pos" value="/gen3/reference/position"/>
 
         <include file="$(find potential_field_planner)/launch/joint_planner.launch"/>
 

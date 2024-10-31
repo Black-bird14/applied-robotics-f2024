@@ -1,6 +1,4 @@
 <launch>
-        <param name="ref_vel" value="/gen3/reference/velocity"/>
-        <param name="ref_pos" value="/gen3/reference/position"/>
         <rosparam file="$(find kortex_gazebo)/config/gen3_dynamics.yaml" command="load"/>
          <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
         <node name="joint_planner"  pkg="potential_field_planner" type="joint_planner" output="screen"/>

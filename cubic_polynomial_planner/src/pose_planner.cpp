@@ -1,6 +1,7 @@
 #include "cubic_polynomial_planner/pose_planner.hpp"
 
 CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
+  	update_ = false;
     target_pos_ = Eigen::Vector3d::Zero();
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
@@ -52,7 +53,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       // Store the start time when the movement begins
       start_time_ = ros::Time::now().toSec();
       current_time_ = 0.0;  // Reset the current time
-	  update_=true;
+	  update_ = true;
       ROS_INFO("Success.");
       res.success = true;
       return true;
@@ -157,7 +158,7 @@ int main(int argc, char **argv)
     // Main loop for the node
     while (ros::ok())
     {
-        ros::spinOnce();               // Call callback if any message received
+        ros::spinOnce();         // Call callback if any message received
         planner_node.update_pose();
         rate.sleep();             // Sleep for the remaining time
     }

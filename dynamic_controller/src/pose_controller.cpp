@@ -26,12 +26,12 @@ PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
   q_acc_cmd_.resize(n_joints_);
   q_acc_ref_.resize(n_joints_);
   q_acc_ref_.setZero();
-  x_fbk_.resize(6);
-  x_ref_.resize(6);
-  x_dot_fbk_.resize(6);
-  x_dot_ref_.resize(6);
-  x_acc_cmd_.resize(6);
-  x_acc_ref_.resize(6);
+  x_fbk_.resize(3);
+  x_ref_.resize(3);
+  x_dot_fbk_.resize(3);
+  x_dot_ref_.resize(3);
+  x_acc_cmd_.resize(3);
+  x_acc_ref_.resize(3);
   x_acc_ref_.setZero();
   h_.resize(n_joints_);
   eta_.resize(n_joints_);
@@ -52,6 +52,8 @@ PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
   Eservice_ = nh_.advertiseService("pose_controller/set_linear_pd", &PoseController::set_LinPD_callback, this);
   jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &PoseController::jointState_callback, this);
   refP_subscriber_ = nh_.subscribe(pref_sub_topic, 2, &PoseController::poseRef_callback, this);
+  eeP_subscriber_ = nh_.subscribe(xref_sub_topic, 2, &PoseController::ee_poseRef_callback, this);
+  eeT_subscriber_ = nh_.subscribe(xdot_ref_sub_topic, 2, &PoseController::ee_twistRef_callback, this);
   refV_subscriber_ = nh_.subscribe(vref_sub_topic, 2, &PoseController::jointVel_callback, this);
   ROS_INFO_STREAM("Pose Controller node initialised.");
 
@@ -85,13 +87,23 @@ bool PoseController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("ref_vel", vref_sub_topic)) {
-        ROS_ERROR("Failed to get 'ref_vel' parameter");
+    if (!nh_.getParam("topic_names/ref_hand_twist", xdot_ref_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_hand_twist' parameter");
         return false;
     }
 
-    if (!nh_.getParam("ref_pos", pref_sub_topic)) {
-        ROS_ERROR("Failed to get 'ref_pos' parameter");
+    if (!nh_.getParam("topic_names/ref_hand_pose", xref_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_hand_pose' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("topic_names/ref_joint_vel", vref_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_joint_vel' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("topic_names/ref_joint_pos", pref_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_joint_pos' parameter");
         return false;
     }
 
@@ -172,10 +184,10 @@ void PoseController::ee_poseRef_callback(const geometry_msgs::Pose::ConstPtr& re
   x_ref_(0) = reference_pose->position.x;
   x_ref_(1) = reference_pose->position.y;
   x_ref_(2) = reference_pose->position.z;
-  x_ref_(3) = reference_pose->orientation.x;
-  x_ref_(4) = reference_pose->orientation.y;
-  x_ref_(5) = reference_pose->orientation.z;
-  x_ref_(6) = reference_pose->orientation.w;
+  //x_ref_(3) = reference_pose->orientation.x;
+  //x_ref_(4) = reference_pose->orientation.y;
+  //x_ref_(5) = reference_pose->orientation.z;
+  //x_ref_(6) = reference_pose->orientation.w;
 }
 
 
@@ -183,9 +195,9 @@ void PoseController::ee_twistRef_callback(const geometry_msgs::Twist::ConstPtr& 
     x_dot_ref_(0) = reference_twist->linear.x;
     x_dot_ref_(1) = reference_twist->linear.y;
     x_dot_ref_(2) = reference_twist->linear.z;
-    x_dot_ref_(3) = reference_twist->angular.x;
-    x_dot_ref_(4) = reference_twist->angular.y;
-    x_dot_ref_(5) = reference_twist->angular.z;
+    //x_dot_ref_(3) = reference_twist->angular.x;
+    //x_dot_ref_(4) = reference_twist->angular.y;
+    //x_dot_ref_(5) = reference_twist->angular.z;
 }
 
 
@@ -216,7 +228,6 @@ bool PoseController::set_LinPD_callback(highlevel_msgs::SetKD::Request  &req, hi
 void PoseController::computePseudoInverse() {
     // Compute pseudo-inverse for the linear portion J
     pIJ_linear_ = J_linear_.transpose() * (J_linear_ * J_linear_.transpose()).inverse();
-    ROS_DEBUG("J_linear_ size: %ld x %ld", J_linear_.rows(), J_linear_.cols());
     // Transpose the full Jacobian
     MatrixXd JT = J_.transpose();
 
@@ -224,7 +235,6 @@ void PoseController::computePseudoInverse() {
     JT_linear_ = JT.leftCols(3);
 
     // Compute the pseudo-inverse for the transposed linear portion of J
-    ROS_DEBUG("JT_linear_ size: %ld x %ld", JT_linear_.rows(), JT_linear_.cols());
     pIJT_linear_ = J_linear_ * (JT_linear_ * J_linear_).inverse();
     ROS_INFO_STREAM("Computed Pseudo-Inverses");
 }
@@ -234,19 +244,19 @@ void PoseController::computeXdot(){
   //computeJointJacobians(model_, data_);
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
   J_linear_ = J_.topRows(3);// Top 3 rows for linear velocity
-  x_dot_fbk_ = J_ * q_dot_fbk_;    // Top 3 rows for linear velocity
+  x_dot_fbk_ = J_linear_ * q_dot_fbk_;    // Top 3 rows for linear velocity
 }
 
 
 void PoseController::computeForwardKinematics(){
   forwardKinematics(model_, data_, q_fbk_, q_dot_fbk_);
-  ee_fbk_pose_ = data_.oMi[ee_id_].translation();
+  x_fbk_ = data_.oMi[ee_id_].translation();
   ee_rotation_ = data_.oMi[ee_id_].rotation();
   ee_quaternion_.coeffs() = Eigen::Quaterniond(ee_rotation_).coeffs();
   ee_quaternion_.normalize();
-  pose_.position.x = ee_fbk_pose_(0);
-  pose_.position.y = ee_fbk_pose_(1);
-  pose_.position.z = ee_fbk_pose_(2);
+  pose_.position.x = x_fbk_(0);
+  pose_.position.y = x_fbk_(1);
+  pose_.position.z = x_fbk_(2);
 
   pose_.orientation.x =  ee_quaternion_.coeffs()(0);
   pose_.orientation.y = ee_quaternion_.coeffs()(1);
@@ -259,9 +269,9 @@ void PoseController::computeForwardKinematics(){
   twist_.linear.y = x_dot_fbk_(1);
   twist_.linear.z = x_dot_fbk_(2);
 
-  twist_.angular.x = x_dot_fbk_(3);
-  twist_.angular.y = x_dot_fbk_(4);
-  twist_.angular.z = x_dot_fbk_(5);
+  twist_.angular.x = 0.0;//x_dot_fbk_(3);
+  twist_.angular.y = 0.0;//x_dot_fbk_(4);
+  twist_.angular.z = 0.0;//x_dot_fbk_(5);
 
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
@@ -305,7 +315,8 @@ void PoseController::computeWrench(){
 void PoseController::computeTorques(){
   if (received_joint_states_ && received_ref_pose_ && received_ref_vel_) {
     if(!redundancy){ //without
-      tau_ = J_.transpose().topRows(3) * ee_wrench_;
+      ROS_DEBUG("Received everything");
+      tau_ = JT_linear_ * ee_wrench_;
     }
     else{//with
       q_acc_cmd_ = q_acc_ref_ + d_joint * (q_dot_ref_ - q_dot_fbk_) + k_joint * (q_ref_ - q_fbk_);
@@ -329,9 +340,11 @@ void PoseController::computeTorques(){
     torques_.data[i] = tau_(i);
       }
     joint_torque_pub_.publish(torques_);
+    received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
   }
   else{
     ROS_WARN("Did not received all necessary data yet.");
+    ROS_INFO_STREAM("received joint states is: "<<received_joint_states_<<", received ref pose is: "<<received_ref_pose_<<", received ref vel is: "<<received_ref_vel_);
   }
 }
 

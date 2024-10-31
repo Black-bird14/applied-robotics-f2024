@@ -53,13 +53,13 @@ bool JointController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("ref_vel", vref_sub_topic)) {
-        ROS_ERROR("Failed to get 'ref_vel' parameter");
+    if (!nh_.getParam("topic_names/ref_joint_vel", vref_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_joint_vel' parameter");
         return false;
     }
 
-    if (!nh_.getParam("ref_pos", pref_sub_topic)) {
-        ROS_ERROR("Failed to get 'ref_pos' parameter");
+    if (!nh_.getParam("topic_names/ref_joint_pos", pref_sub_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_joint_pos' parameter");
         return false;
     }
 

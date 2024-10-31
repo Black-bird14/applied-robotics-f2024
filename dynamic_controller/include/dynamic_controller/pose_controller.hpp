@@ -122,6 +122,8 @@ private:
     ros::Subscriber jS_subscriber_;
     ros::Subscriber refV_subscriber_;
     ros::Subscriber refP_subscriber_;
+    ros::Subscriber eeT_subscriber_;
+    ros::Subscriber eeP_subscriber_;
     ros::Publisher ee_pose_pub_;
     ros::Publisher ee_twist_pub_;
     ros::Publisher joint_torque_pub_;
