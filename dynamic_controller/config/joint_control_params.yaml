@@ -3,4 +3,4 @@ joints:
   D: 6 #damping
 task:
   K: 90
-  D: 7
+  D: 15

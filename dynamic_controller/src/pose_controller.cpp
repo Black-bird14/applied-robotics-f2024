@@ -1,7 +1,6 @@
 #include "dynamic_controller/pose_controller.hpp"
 
 
-//TODO: ADAPT THIS CONSTRUCTOR
 PoseController::PoseController(ros::NodeHandle& nh) : nh_(nh)
 {
    if (!readParameters()) {
@@ -295,41 +294,40 @@ void PoseController::computeWrench(){
   getJointJacobianTimeVariation(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_dot_);
   computePseudoInverse();
   computeX_acc_cmd();
-    ROS_DEBUG("pIJT_linear_ size: %ld x %ld", pIJT_linear_.rows(), pIJT_linear_.cols());
-    ROS_DEBUG("M_ size: %ld x %ld", M_.rows(), M_.cols());
-    ROS_DEBUG("pIJ_linear_ size: %ld x %ld", pIJ_linear_.rows(), pIJ_linear_.cols());
+  ROS_DEBUG("pIJT_linear_ size: %ld x %ld", pIJT_linear_.rows(), pIJT_linear_.cols());
+  ROS_DEBUG("M_ size: %ld x %ld", M_.rows(), M_.cols());
+  ROS_DEBUG("pIJ_linear_ size: %ld x %ld", pIJ_linear_.rows(), pIJ_linear_.cols());
 
   lambda_ = pIJT_linear_ * M_ * pIJ_linear_;
   ROS_DEBUG("Computed lambda");
   eta_ = pIJT_linear_ * h_ - (lambda_*J_dot_.topRows(3) * q_dot_fbk_);
   ROS_DEBUG("Computed eta");
-    ROS_DEBUG("lambda_ size: %ld x %ld", lambda_.rows(), lambda_.cols());
-    ROS_DEBUG("x_acc_cmd_ size: %ld x %ld", x_acc_cmd_.rows(), x_acc_cmd_.cols());
-    ROS_DEBUG("eta_ size: %ld x %ld", eta_.rows(), eta_.cols());
+  ROS_DEBUG("lambda_ size: %ld x %ld", lambda_.rows(), lambda_.cols());
+  ROS_DEBUG("x_acc_cmd_ size: %ld x %ld", x_acc_cmd_.rows(), x_acc_cmd_.cols());
+  ROS_DEBUG("eta_ size: %ld x %ld", eta_.rows(), eta_.cols());
 
   ee_wrench_ = (lambda_ * x_acc_cmd_) + eta_;
   ROS_DEBUG("Computed wrench");
   computeTorques();
 }
 
-//TODO: THEORETICALLY ALL THIS SHOULD WORK
+
 void PoseController::computeTorques(){
   if (received_joint_states_ && received_ref_pose_ && received_ref_vel_) {
     if(!redundancy){ //without
-      ROS_DEBUG("Received everything");
       tau_ = JT_linear_ * ee_wrench_;
     }
     else{//with
       q_acc_cmd_ = q_acc_ref_ + d_joint * (q_dot_ref_ - q_dot_fbk_) + k_joint * (q_ref_ - q_fbk_);
-        ROS_DEBUG("Computed q_acc_cmd");
+      ROS_DEBUG("Computed q_acc_cmd");
       tau_joint_ = (M_*q_acc_cmd_) + h_;
-        ROS_DEBUG("Computed tau_joint_");
-        ROS_DEBUG("q_acc_cmd_ size: %d", q_acc_cmd_.size()); // Ensure this is 7
-        ROS_DEBUG("tau_joint_ size: %d", tau_joint_.size()); // Should be 7
-        ROS_DEBUG("Inverse size: %d x %d", (J_linear_ * M_.inverse() * JT_linear_).inverse().rows(), (J_linear_ * M_.inverse() * JT_linear_).inverse().cols());
+      ROS_DEBUG("Computed tau_joint_");
+      ROS_DEBUG("q_acc_cmd_ size: %d", q_acc_cmd_.size()); // Ensure this is 7
+      ROS_DEBUG("tau_joint_ size: %d", tau_joint_.size()); // Should be 7
+      ROS_DEBUG("Inverse size: %d x %d", (J_linear_ * M_.inverse() * JT_linear_).inverse().rows(), (J_linear_ * M_.inverse() * JT_linear_).inverse().cols());
       P_ = I_ - JT_linear_ * (J_linear_* M_.inverse()* JT_linear_).inverse() * J_linear_ * M_.inverse();
       ROS_DEBUG("Computed P_");
-        ROS_DEBUG("P_ size: %d x %d", P_.rows(), P_.cols()); // Should be 7 x 7
+      ROS_DEBUG("P_ size: %d x %d", P_.rows(), P_.cols()); // Should be 7 x 7
       tau_task_ = JT_linear_ * ee_wrench_;
       ROS_DEBUG("Computed tau_task_");
       tau_null_ = P_ * tau_joint_;
@@ -341,7 +339,8 @@ void PoseController::computeTorques(){
     torques_.data[i] = tau_(i);
       }
     joint_torque_pub_.publish(torques_);
-    //received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
+    ROS_INFO_STREAM("Computed and published torques");
+    received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
   }
   else{
     ROS_WARN("Did not received all necessary data yet.");
@@ -369,7 +368,7 @@ int main(int argc, char **argv)
     // Create an object of the MyRosNode class
     PoseController controller(nh);
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
       ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
 	controller.run();

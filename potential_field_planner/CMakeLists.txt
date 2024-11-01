@@ -52,3 +52,15 @@ include_directories(
 ## make the executable from src/kin_controller.cpp and other nodes
 add_executable(joint_planner src/joint_planner.cpp)
 target_link_libraries(joint_planner ${catkin_LIBRARIES})
+
+#############
+## Install ##
+#############
+
+# Mark cpp header files for installation
+
+install(
+        DIRECTORY include/${PROJECT_NAME}/
+        DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
+        FILES_MATCHING PATTERN "*.hpp"
+)
