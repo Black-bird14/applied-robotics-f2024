@@ -87,14 +87,24 @@ void CubicPolynomialPlanner::update_pose(){
     pose.orientation.y = 0.0;
     pose.orientation.z = 0.0;
     pose.orientation.w = 1.0;
+
+  	geometry_msgs::Twist twist;
+  	twist.linear.x = 0.0;
+  	twist.linear.y = 0.0;
+  	twist.linear.z = 0.0;
+  	twist.angular.x = 0.0;
+  	twist.angular.y = 0.0;
+  	twist.angular.z = 0.0;
+
     pose_pub_.publish(pose);
+  	twist_pub_.publish(twist);
     return; // Do not publish anything until a valid move is requested
     }
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
 	if (current_time_ > target_time_) {
           current_time_ = target_time_;  // Clamp to target time
-          update_ = false;  // Stop updating after reaching the target
+          //update_ = false;  // Stop updating after reaching the target
 }
   // do the computation and publication
   // pose(t) = initial pose + s(t)*( target pose−initial pose)

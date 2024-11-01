@@ -135,7 +135,7 @@ bool PoseController::readParameters() {
 
     if (!nh_.getParam("gen3/linear/max_velocity", max_vel)) {
         ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
-        return false;//TODO: CHECK HOW USED IT IN KIN CONTROLLER
+        return false;
     }
 
     if (!nh_.getParam("controller/with_redundancy", redundancy)) {
@@ -229,10 +229,10 @@ void PoseController::computePseudoInverse() {
     // Compute pseudo-inverse for the linear portion J
     pIJ_linear_ = J_linear_.transpose() * (J_linear_ * J_linear_.transpose()).inverse();
     // Transpose the full Jacobian
-    MatrixXd JT = J_.transpose();
+    //MatrixXd JT = J_.transpose();
 
     // Extract the linear portion of the transposed Jacobian (top 3 rows of J^T)
-    JT_linear_ = JT.leftCols(3);
+    JT_linear_ = J_linear_.transpose();
 
     // Compute the pseudo-inverse for the transposed linear portion of J
     //pIJT_linear_ = J_linear_ * (JT_linear_ * J_linear_).inverse();
@@ -307,7 +307,7 @@ void PoseController::computeWrench(){
     ROS_DEBUG("x_acc_cmd_ size: %ld x %ld", x_acc_cmd_.rows(), x_acc_cmd_.cols());
     ROS_DEBUG("eta_ size: %ld x %ld", eta_.rows(), eta_.cols());
 
-  ee_wrench_ = lambda_ * x_acc_cmd_.head<3>() + eta_;
+  ee_wrench_ = (lambda_ * x_acc_cmd_) + eta_;
   ROS_DEBUG("Computed wrench");
   computeTorques();
 }
@@ -322,12 +322,12 @@ void PoseController::computeTorques(){
     else{//with
       q_acc_cmd_ = q_acc_ref_ + d_joint * (q_dot_ref_ - q_dot_fbk_) + k_joint * (q_ref_ - q_fbk_);
         ROS_DEBUG("Computed q_acc_cmd");
-      tau_joint_ = (M_*q_acc_cmd_)+h_;
+      tau_joint_ = (M_*q_acc_cmd_) + h_;
         ROS_DEBUG("Computed tau_joint_");
         ROS_DEBUG("q_acc_cmd_ size: %d", q_acc_cmd_.size()); // Ensure this is 7
         ROS_DEBUG("tau_joint_ size: %d", tau_joint_.size()); // Should be 7
         ROS_DEBUG("Inverse size: %d x %d", (J_linear_ * M_.inverse() * JT_linear_).inverse().rows(), (J_linear_ * M_.inverse() * JT_linear_).inverse().cols());
-      P_ = I_ - (JT_linear_ * (J_linear_* M_.inverse()* JT_linear_).inverse())* J_linear_*M_.inverse();
+      P_ = I_ - JT_linear_ * (J_linear_* M_.inverse()* JT_linear_).inverse() * J_linear_ * M_.inverse();
       ROS_DEBUG("Computed P_");
         ROS_DEBUG("P_ size: %d x %d", P_.rows(), P_.cols()); // Should be 7 x 7
       tau_task_ = JT_linear_ * ee_wrench_;
@@ -341,7 +341,7 @@ void PoseController::computeTorques(){
     torques_.data[i] = tau_(i);
       }
     joint_torque_pub_.publish(torques_);
-    received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
+    //received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
   }
   else{
     ROS_WARN("Did not received all necessary data yet.");
