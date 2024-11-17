@@ -16,8 +16,8 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   joint_angles_.resize(n_joints_);
   joint_velocity_.resize(n_joints_);
   joint_vel_0_.resize(n_joints_);
-  ee_vel_ref_.resize(7);
-  ee_ref_pose_.resize(7);//include orientation in quaternion
+  ee_vel_ref_.resize(6);
+  //ee_ref_pose_.resize(7);//include orientation in quaternion
   ee_fbk_pose_= Eigen::Vector3d::Zero();
   ee_rotation_= Eigen::Matrix3d::Identity();
   I_ = MatrixXd::Identity(n_joints_, n_joints_);
@@ -66,8 +66,8 @@ bool KinematicController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("ref_vel", joinT_vel_topic)) {
-        ROS_ERROR("Failed to get 'ref_vel' parameter");
+    if (!nh_.getParam("topic_names/ref_joint_vel", joinT_vel_topic)) {
+        ROS_ERROR("Failed to get 'topic_names/ref_joint_vel' parameter");
         return false;
     }
 
@@ -76,8 +76,13 @@ bool KinematicController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("gen3/linear/k_att", k_att)) {
+    if (!nh_.getParam("gen3/linear/k_att", k_att_lin)) {
         ROS_ERROR("Failed to get 'gen3/linear/k_att' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("gen3/angular/k_att", k_att_ang)) {
+        ROS_ERROR("Failed to get 'gen3/angular/k_att' parameter");
         return false;
     }
 
@@ -91,8 +96,8 @@ bool KinematicController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("controller/type", orientation)) {
-        ROS_ERROR("Failed to get 'controller/type' parameter");
+    if (!nh_.getParam("controller/with_orientation", orientation)) {
+        ROS_ERROR("Failed to get 'controller/with_orientation' parameter");
         return false;
     }
 
@@ -111,14 +116,12 @@ void KinematicController::jointState_callback(const sensor_msgs::JointState::Con
 
   computeForwardKinematics();
 }
+
 void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
-    ee_ref_pose_(0) = reference_pose -> position.x; //read reference/target position
-    ee_ref_pose_(1) = reference_pose -> position.y;
-    ee_ref_pose_(2) = reference_pose -> position.z;
-    ee_ref_pose_(3) = reference_pose -> orientation.x;
-    ee_ref_pose_(4) = reference_pose -> orientation.y;
-    ee_ref_pose_(5) = reference_pose -> orientation.z;
-    ee_ref_pose_(6) = reference_pose -> orientation.w;
+    //read reference/target position
+    ee_ref_pose_.translation() << reference_pose->position.x, reference_pose->position.y, reference_pose->position.z;
+    Eigen::Quaterniond orientation(reference_pose->orientation.w, reference_pose->orientation.x, reference_pose->orientation.y, reference_pose->orientation.z);
+    ee_ref_pose_.rotation() = orientation.toRotationMatrix();
     computeInverseKinematics(); //compute the command joint angles using IK
 }
 void KinematicController::jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel){
@@ -162,12 +165,14 @@ void KinematicController::computeForwardKinematics(){
 
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
+    ROS_INFO_STREAM("Published feedback pose and twist to : " <<ee_pose_topic);
 }
 void KinematicController::computePseudoInverse() {
     // Compute the pseudo-inverse using complete orthogonal decomposition
     //linear_pseudoInverse_ = J.completeOrthogonalDecomposition().pseudoInverse();
     linear_pseudoInverse_= jacobian_.topRows(3).transpose() *(jacobian_.topRows(3) * jacobian_.topRows(3).transpose()).inverse();
-    ROS_INFO_STREAM("Computed PseudoInverse");
+    pseudoInverse_= jacobian_.transpose() *(jacobian_ * jacobian_.transpose()).inverse();
+    //ROS_INFO_STREAM("Computed PseudoInverse");
 }
 
 
@@ -175,22 +180,24 @@ void KinematicController::computeInverseKinematics() {
   //TODO: GOTTA CHECK IF ROTATION COUNTS AND ACT ACCORDINGLY
   computePseudoInverse(); // compute the jacobian pseudo inverse
 
-  if (ee_vel_ref_.size() != n_joints_) {
-    ee_vel_ref_.resize(n_joints_); // Resize if necessary
-  }
-  pinocchio::SE3 error_pose = ee_ref_pose_ * ee_pose_.transpose();
-  ee_vel_ref_ = k_att * error_pose; // compute the reference/target ee velocity
-  ROS_INFO_STREAM("Computed ee_vel_ref_");
-  if (ee_vel_ref_.norm() > max_vel) {
-    ee_vel_ref_ = ee_vel_ref_ * (max_vel / ee_vel_ref_.norm());
+  pinocchio::SE3 error_pose = ee_ref_pose_ * ee_pose_.inverse();
+  VectorXd error_twist = pinocchio::log6(error_pose).toVector();
+  // compute the reference/target ee velocity
+  ee_vel_ref_.head<3>() = k_att_lin * error_twist.head<3>();
+  ee_vel_ref_.tail<3>() = k_att_ang * error_twist.tail<3>();
+  double norm = ee_vel_ref_.norm();
+  if (norm > max_vel) {
+    ee_vel_ref_ =  ee_vel_ref_ * ( max_vel/ norm);
   }
 
   if(!redundancy){
+
     if(!orientation){
-        joint_vel_cmd_ = linear_pseudoInverse_ * ee_vel_ref_.translation(); // compute the command joint velocities
+        joint_vel_cmd_ = linear_pseudoInverse_ * ee_vel_ref_.head<3>(); // compute the command joint velocities
         }
 
     else{
+
         joint_vel_cmd_ = pseudoInverse_ * ee_vel_ref_;
     }
     }
@@ -198,10 +205,11 @@ void KinematicController::computeInverseKinematics() {
     if(!orientation){
         N_ = I_ - (linear_pseudoInverse_*linear_jacobian_);
         //ROS_INFO_STREAM("Computed N");
-        joint_vel_cmd_ = (linear_pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
+        joint_vel_cmd_ = (linear_pseudoInverse_ * ee_vel_ref_.head<3>()) + (N_* joint_vel_0_); //add redundancy resolution term
         //ROS_INFO_STREAM("Computed q_dot_cmd");
     }
     else{
+
         N_ = I_ - (pseudoInverse_ * jacobian_);
         //ROS_INFO_STREAM("Computed N");
         joint_vel_cmd_ = (pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term

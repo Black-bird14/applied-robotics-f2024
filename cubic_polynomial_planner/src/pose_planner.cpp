@@ -11,7 +11,9 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
     nh_.getParam("topic_names/ref_hand_twist", twist_topic);
     nh_.getParam("topic_names/fbk_hand_pose", sub_topic);
     nh_.getParam("gen3/linear/default", default_transl_);
-    service_ = nh_.advertiseService("pose_planner/move_to", &CubicPolynomialPlanner::move_callback, this);
+    nh_.getParam("gen3/angular/default", default_angular_);
+    transl_service_ = nh_.advertiseService("pose_planner/move_to", &CubicPolynomialPlanner::move_callback, this);
+    ori_service_ = nh_.advertiseService("pose_planner/move_ori", &CubicPolynomialPlanner::orientation_callback, this);
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>(pose_topic, 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>(twist_topic, 2);
     subscriber_ = nh_.subscribe(sub_topic, 2, &CubicPolynomialPlanner::pose_callback, this);
@@ -20,10 +22,9 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
 	pose.position.x = default_transl_[0];
 	pose.position.y = default_transl_[1];
 	pose.position.z = default_transl_[2];
-	pose.orientation.x = 0.0;
-	pose.orientation.y = 0.0;
-	pose.orientation.z = 0.0;
-	pose.orientation.w = 1.0;
+    tf2::Quaternion q;
+    q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
+	pose.orientation = tf2::toMsg(q);
 
 	geometry_msgs::Twist twist;
 	twist.linear.x = 0.0;
@@ -62,6 +63,32 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       return true;
     }
 }
+
+bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
+
+    if (req.z<=0) {
+      res.success = false;
+      ROS_INFO_STREAM("Cannot move to zero, drone will crash :/");
+      return false;
+    }
+    else{
+      target_ori_rpy_(0) = req.x;
+      target_ori_rpy_(1) = req.y;
+      target_ori_rpy_(2) = req.z;
+      target_quat_.setRPY(target_ori_rpy_(0), target_ori_rpy_(1), target_ori_rpy_(2));
+      target_time_ = req.T;
+      // Store the start time when the movement begins
+      start_time_ = ros::Time::now().toSec();
+      current_time_ = 0.0;  // Reset the current time
+      init_quat_ = orient_quat_;
+
+	  update_ori_ = true;
+      ROS_INFO("Success.");
+      res.success = true;
+      return true;
+    }
+}
+
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
 
   // Store the position values in class attributes
@@ -75,10 +102,9 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
   orient_quat_.coeffs()(3) = initial_pose->orientation.w;
   orient_quat_.normalize();
 
-  //rotation_ = orient_quat_.normalized().toRotationMatrix();
-  //transformation_.block<3, 3>(0, 0) = rotation_;
-  //transformation_.block<3, 1>(3, 3) = init_pos_;
 }
+
+
 void CubicPolynomialPlanner::update_pose(){
   if (!update_) {
     //A4--STEP IV--before service call publish default values
@@ -86,10 +112,9 @@ void CubicPolynomialPlanner::update_pose(){
     pose.position.x = default_transl_[0];
     pose.position.y = default_transl_[1];
     pose.position.z = default_transl_[2];
-    pose.orientation.x = 0.0;
-    pose.orientation.y = 0.0;
-    pose.orientation.z = 0.0;
-    pose.orientation.w = 1.0;
+    tf2::Quaternion q;
+    q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
+	pose.orientation = tf2::toMsg(q);
 
   	geometry_msgs::Twist twist;
   	twist.linear.x = 0.0;
@@ -153,6 +178,84 @@ void CubicPolynomialPlanner::update_pose(){
   pose_pub_.publish(pose);
 
 }
+
+void CubicPolynomialPlanner::update_orientation(){
+  //TODO: REMEMBER THAT IT SHOULD BEHAVE THE SAME AS UPDATE POSE BUT JUST THAT THIS IS FOR ORI
+  //SO MAKE SURE POSE REMAINS THE SAME THROUGHOUT
+  if (!update_ori_) {
+    //A4--STEP IV--before service call publish default values
+    geometry_msgs::Pose pose;
+    pose.position.x = default_transl_[0];
+    pose.position.y = default_transl_[1];
+    pose.position.z = default_transl_[2];
+    tf2::Quaternion q;
+    q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
+	pose.orientation = tf2::toMsg(q);
+
+  	geometry_msgs::Twist twist;
+  	twist.linear.x = 0.0;
+  	twist.linear.y = 0.0;
+  	twist.linear.z = 0.0;
+  	twist.angular.x = 0.0;
+  	twist.angular.y = 0.0;
+  	twist.angular.z = 0.0;
+
+    pose_pub_.publish(pose);
+  	twist_pub_.publish(twist);
+    return; // Do not publish anything until a valid move is requested
+    }
+  current_time_ = ros::Time::now().toSec() - start_time_;
+  // Check if the move is completed (i.e., time has reached the target time)
+	if (current_time_ > target_time_) {
+          current_time_ = target_time_;  // Clamp to target time
+          //update_ = false;  // Stop updating after reaching the target
+}
+  // do the computation and publication
+  // pose(t) = initial pose + s(t)*( target pose−initial pose)
+  //x(t) = x_start + s(t)(x_final - x_start)
+  //s(t)= current_time/T
+  double s; //time step
+  double time_deriv;
+  Eigen::Vector3d angular_velocity;
+  Eigen::Vector3d linear_velocity;
+  geometry_msgs::Twist twist;
+  geometry_msgs::Pose pose;
+
+  s = current_time_/target_time_;
+
+  current_pos_= fixed_init_pos_;//KEEP POSE THE SAME
+
+  //twist
+  // v(t) = s dot(t) * (p_final-p_start)
+  // s dot(t) = 6t/T^2 - 6t^2/T^3
+  //TODO: FIGURE OUT HOW TO COMPUTE TWIST WITHOUT POSE
+  time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
+  linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
+  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+  ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
+
+  twist.linear.x = linear_velocity(0);
+  twist.linear.y = linear_velocity(1);
+  twist.linear.z = linear_velocity(2);
+  twist.angular.x = angular_velocity(0);
+  twist.angular.y = angular_velocity(1);
+  twist.angular.z = angular_velocity(2);
+
+  pose.position.x = current_pos_(0);
+  pose.position.y = current_pos_(1);
+  pose.position.z = current_pos_(2);
+  pose.orientation.x = orient_quat_.coeffs()(0);
+  pose.orientation.y = orient_quat_.coeffs()(1);
+  pose.orientation.z = orient_quat_.coeffs()(2);
+  pose.orientation.w = orient_quat_.coeffs()(3);
+
+  twist_pub_.publish(twist);
+  pose_pub_.publish(pose);
+
+}
+
+
 int main(int argc, char **argv)
 {
     // Initialize ROS with node name "my_node"
@@ -172,7 +275,7 @@ int main(int argc, char **argv)
     while (ros::ok())
     {
         ros::spinOnce();         // Call callback if any message received
-        planner_node.update_pose();
+        planner_node.update_pose();//TODO: ORI????
         rate.sleep();             // Sleep for the remaining time
     }
 

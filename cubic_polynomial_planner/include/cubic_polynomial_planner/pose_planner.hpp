@@ -15,29 +15,40 @@
 
 using namespace std;
 using namespace Eigen;
+using namespace tf2;
 
 class CubicPolynomialPlanner{
 public:
     CubicPolynomialPlanner(ros::NodeHandle& nh); //Constructor
     void update_pose();
+    void update_orientation();
 private:
     void pose_callback(const geometry_msgs::Pose::ConstPtr &initial_pose);
     bool move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res);
-    ros::ServiceServer service_;  // Service server
+    bool orientation_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res);
+    ros::ServiceServer transl_service_;  // Service server
+    ros::ServiceServer ori_service_;  //
     ros::Subscriber subscriber_; // ROS subscriber
     ros::Publisher pose_pub_;
     ros::Publisher twist_pub_;
     ros::NodeHandle& nh_;
     bool update_;
+    bool update_ori_;
     double start_time_;
     double current_time_;
     double target_time_;
     vector<double> default_transl_;
+    vector<double> default_angular_;
     Vector3d target_pos_;
     Vector3d current_pos_;
     Vector3d init_pos_;
     Vector3d fixed_init_pos_;
-    Quaterniond orient_quat_;
+    Vector3d target_ori_rpy_;
+    tf2::Quaternion current_ori_quat_;
+    tf2::Quaternion init_quat_;
+    tf2::Quaternion target_quat_;
+    tf2::Quaternion orient_quat_;
+
 };
 
 #endif

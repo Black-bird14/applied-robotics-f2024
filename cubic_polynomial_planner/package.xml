@@ -11,7 +11,13 @@
   <license>MIT</license>
 
   <buildtool_depend>catkin</buildtool_depend>
-  
+
+  <depend>tf2</depend>
+  <depend>roscpp</depend>
+  <depend>highlevel_msgs</depend>
+  <depend>geometry_msgs</depend>
+ <!-- <depend>rotors_gazebo</depend>-->
+  <!--
   <build_depend>roscpp</build_depend>
   <build_depend>highlevel_msgs</build_depend>
   <build_depend>geometry_msgs</build_depend>
@@ -25,6 +31,6 @@
   <exec_depend>roscpp</exec_depend>
   <exec_depend>highlevel_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
-  <exec_depend>rotors_gazebo</exec_depend>
+  <exec_depend>rotors_gazebo</exec_depend>-->
 
 </package>

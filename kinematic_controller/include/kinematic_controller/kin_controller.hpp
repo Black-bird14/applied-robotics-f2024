@@ -41,7 +41,8 @@ private:
 
     bool received_joint_states_ = false;
     int loop_rate_;
-    int k_att;
+    int k_att_lin;
+    int k_att_ang;
     bool redundancy;
     bool orientation;
     double max_vel;
