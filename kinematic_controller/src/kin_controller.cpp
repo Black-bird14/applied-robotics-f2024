@@ -16,13 +16,11 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   joint_angles_.resize(n_joints_);
   joint_velocity_.resize(n_joints_);
   joint_vel_0_.resize(n_joints_);
-  ee_vel_ref_.resize(n_joints_);
+  ee_vel_ref_.resize(7);
   ee_ref_pose_.resize(7);//include orientation in quaternion
   ee_fbk_pose_= Eigen::Vector3d::Zero();
   ee_rotation_= Eigen::Matrix3d::Identity();
-  joint_lower_limits_.resize(n_joints_);
-  joint_upper_limits_.resize(n_joints_);
-  I_ = Eigen::MatrixXd::Identity(n_joints_, n_joints_);
+  I_ = MatrixXd::Identity(n_joints_, n_joints_);
   linear_pseudoInverse_.resize(n_joints_, 3);  // Assuming the pseudo-inverse for a 7-DOF robot
   N_.resize(n_joints_, n_joints_);
   ee_pose_pub_ = nh_.advertise<geometry_msgs::Pose>(ee_pose_topic, 2);
@@ -35,6 +33,7 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   ROS_INFO_STREAM("Inverse Kinematic node initialised.");
 
 }
+
 bool KinematicController::readParameters() {
     ROS_INFO_STREAM("Reading parameters from KinematicController.");
     if (!nh_.getParam("gen3/urdf_file_name", urdf_path)) {
@@ -92,6 +91,11 @@ bool KinematicController::readParameters() {
         return false;
     }
 
+    if (!nh_.getParam("controller/type", orientation)) {
+        ROS_ERROR("Failed to get 'controller/type' parameter");
+        return false;
+    }
+
     // All parameters were successfully retrieved
     return true;
 }
@@ -126,14 +130,15 @@ void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, jacobian_);
   linear_jacobian_= jacobian_.topRows(3);// Top 3 rows for linear velocity
-  joint_pos_cmd_ = jacobian_ * joint_velocity;    
+  joint_pos_cmd_ = jacobian_ * joint_velocity_;
 
 }
 void KinematicController::computeForwardKinematics(){
   //TODO: MAYBE USE TRANSFORMATION MATRIX HERE INSTEAD OF SEPARATING POSE AND ROTATION
-  forwardKinematics(model_, data_, joint_angles_, joint_velocity);
-  ee_fbk_pose_ = data_.oMi[ee_id_].translation();
-  ee_rotation_ = data_.oMi[ee_id_].rotation();
+  forwardKinematics(model_, data_, joint_angles_, joint_velocity_);
+  ee_pose_ = data_.oMi[ee_id_];
+  ee_fbk_pose_ = ee_pose_.translation();
+  ee_rotation_ = ee_pose_.rotation();
   ee_quaternion_.coeffs() = Eigen::Quaterniond(ee_rotation_).coeffs();
   ee_quaternion_.normalize();
   pose_.position.x = ee_fbk_pose_(0);
@@ -173,30 +178,44 @@ void KinematicController::computeInverseKinematics() {
   if (ee_vel_ref_.size() != n_joints_) {
     ee_vel_ref_.resize(n_joints_); // Resize if necessary
   }
-  VectorXd error_pos = ee_ref_pose_ - ee_fbk_pose_;
-  ee_vel_ref_ = k_att * error_pos; // compute the reference/target ee velocity
+  pinocchio::SE3 error_pose = ee_ref_pose_ * ee_pose_.transpose();
+  ee_vel_ref_ = k_att * error_pose; // compute the reference/target ee velocity
   ROS_INFO_STREAM("Computed ee_vel_ref_");
   if (ee_vel_ref_.norm() > max_vel) {
     ee_vel_ref_ = ee_vel_ref_ * (max_vel / ee_vel_ref_.norm());
   }
 
   if(!redundancy){
-    joint_vel_cmd_ = linear_pseudoInverse_ * ee_vel_ref_; // compute the command joint velocities
+    if(!orientation){
+        joint_vel_cmd_ = linear_pseudoInverse_ * ee_vel_ref_.translation(); // compute the command joint velocities
+        }
+
+    else{
+        joint_vel_cmd_ = pseudoInverse_ * ee_vel_ref_;
+    }
     }
   else{
-    N_ = I_ - (linear_pseudoInverse_*linear_jacobian_);
-    ROS_INFO_STREAM("Computed N");
-    joint_vel_cmd_ = (linear_pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
-	ROS_INFO_STREAM("Computed q_dot_cmd");
+    if(!orientation){
+        N_ = I_ - (linear_pseudoInverse_*linear_jacobian_);
+        //ROS_INFO_STREAM("Computed N");
+        joint_vel_cmd_ = (linear_pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
+        //ROS_INFO_STREAM("Computed q_dot_cmd");
+    }
+    else{
+        N_ = I_ - (pseudoInverse_ * jacobian_);
+        //ROS_INFO_STREAM("Computed N");
+        joint_vel_cmd_ = (pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
+        //ROS_INFO_STREAM("Computed q_dot_cmd");
+    }
   }
   joint_pos_cmd_ = joint_angles_ + (joint_vel_cmd_ / loop_rate_); // compute the command joint positions
-  ROS_INFO_STREAM("Final joint command positions: " << joint_pos_cmd_.transpose());
+  //ROS_INFO_STREAM("Final joint command positions: " << joint_pos_cmd_.transpose());
 
   cmd_positions_.data.resize(joint_pos_cmd_.size()); // Resize to fit the command positions
   for (size_t i = 0; i < joint_pos_cmd_.size(); ++i) {
         cmd_positions_.data[i] = joint_pos_cmd_[i]; // Fill the array with command positions
     }
-  ROS_INFO_STREAM("Publishing command positions: ");
+  //ROS_INFO_STREAM("Publishing command positions: ");
   cmdPos_pub_.publish(cmd_positions_);
 }
 

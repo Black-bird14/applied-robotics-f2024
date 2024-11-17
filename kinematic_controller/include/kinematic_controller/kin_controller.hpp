@@ -62,7 +62,7 @@ private:
     VectorXd joint_pos_cmd_; //command joint position
     VectorXd ee_velocity_; // end effector velocity x dot
     VectorXd ee_vel_ref_; //reference end effector velocity x dot ref
-    VectorXd ee_ref_pose_; // reference end effector position x ref
+    pinocchio::SE3 ee_ref_pose_; // reference end effector position x ref
     pinocchio::SE3 ee_pose_;// Transformation matrix
     VectorXd ee_fbk_pose_;
     Matrix3d ee_rotation_;
