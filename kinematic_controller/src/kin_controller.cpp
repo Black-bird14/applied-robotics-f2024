@@ -12,18 +12,18 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   //Number of joints
   n_joints_ = model_.nq;
   // 6x7 jacobian matrix
-  J_ = MatrixXd::Zero(6, model_.nv);
+  jacobian_ = MatrixXd::Zero(6, model_.nv);
   joint_angles_.resize(n_joints_);
-  q_dots_.resize(n_joints_);
-  q_dot_0_.resize(n_joints_);
-  x_dot_ref_.resize(n_joints_);
-  x_ref_.resize(3);
+  joint_velocity_.resize(n_joints_);
+  joint_vel_0_.resize(n_joints_);
+  ee_vel_ref_.resize(n_joints_);
+  ee_ref_pose_.resize(7);//include orientation in quaternion
   ee_fbk_pose_= Eigen::Vector3d::Zero();
   ee_rotation_= Eigen::Matrix3d::Identity();
   joint_lower_limits_.resize(n_joints_);
   joint_upper_limits_.resize(n_joints_);
   I_ = Eigen::MatrixXd::Identity(n_joints_, n_joints_);
-  pIJ_linear_.resize(n_joints_, 3);  // Assuming the pseudo-inverse for a 7-DOF robot
+  linear_pseudoInverse_.resize(n_joints_, 3);  // Assuming the pseudo-inverse for a 7-DOF robot
   N_.resize(n_joints_, n_joints_);
   ee_pose_pub_ = nh_.advertise<geometry_msgs::Pose>(ee_pose_topic, 2);
   ee_twist_pub_ = nh_.advertise<geometry_msgs::Twist>(ee_twist_topic, 2);
@@ -99,35 +99,39 @@ bool KinematicController::readParameters() {
 void KinematicController::jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states){
   for (int i = 0; i < n_joints_; ++i) {
         if (i < joint_states->position.size()) { // Check to avoid out-of-bounds access
-            joint_angles_(i) = joint_states->position[i]; // Retrieve joint angles q
-            q_dots_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
+            joint_angles_(i) = joint_states -> position[i]; // Retrieve joint angles q
+            joint_velocity_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
   //ROS_INFO_STREAM("Received Joint States:");
-  //ROS_INFO_STREAM("Joint Angles: " << joint_angles_.transpose());
-  //ROS_INFO_STREAM("Joint Velocities: " << q_dots_.transpose());
+
   computeForwardKinematics();
 }
 void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
-    x_ref_(0) = reference_pose->position.x; //read reference/target position
-    x_ref_(1) = reference_pose->position.y;
-    x_ref_(2) = reference_pose->position.z;
+    ee_ref_pose_(0) = reference_pose -> position.x; //read reference/target position
+    ee_ref_pose_(1) = reference_pose -> position.y;
+    ee_ref_pose_(2) = reference_pose -> position.z;
+    ee_ref_pose_(3) = reference_pose -> orientation.x;
+    ee_ref_pose_(4) = reference_pose -> orientation.y;
+    ee_ref_pose_(5) = reference_pose -> orientation.z;
+    ee_ref_pose_(6) = reference_pose -> orientation.w;
     computeInverseKinematics(); //compute the command joint angles using IK
 }
 void KinematicController::jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel){
-    for (size_t i = 0; i < ref_vel->data.size() && i < q_dot_0_.size(); ++i) {
-        q_dot_0_(i) = ref_vel->data[i];
+    for (size_t i = 0; i < ref_vel->data.size() && i < joint_vel_0_.size(); ++i) {
+        joint_vel_0_(i) = ref_vel->data[i];
     }
 }
 void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
-  getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, J_);
-  J_linear_= J_.topRows(3);// Top 3 rows for linear velocity
-  x_dots_ = J_ * q_dots_;    // Top 3 rows for linear velocity
+  getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, jacobian_);
+  linear_jacobian_= jacobian_.topRows(3);// Top 3 rows for linear velocity
+  joint_pos_cmd_ = jacobian_ * joint_velocity;    
 
 }
 void KinematicController::computeForwardKinematics(){
-  forwardKinematics(model_, data_, joint_angles_, q_dots_);
+  //TODO: MAYBE USE TRANSFORMATION MATRIX HERE INSTEAD OF SEPARATING POSE AND ROTATION
+  forwardKinematics(model_, data_, joint_angles_, joint_velocity);
   ee_fbk_pose_ = data_.oMi[ee_id_].translation();
   ee_rotation_ = data_.oMi[ee_id_].rotation();
   ee_quaternion_.coeffs() = Eigen::Quaterniond(ee_rotation_).coeffs();
@@ -143,53 +147,54 @@ void KinematicController::computeForwardKinematics(){
 
   //Compute the twist
   computeXdot();
-  twist_.linear.x = x_dots_(0);
-  twist_.linear.y = x_dots_(1);
-  twist_.linear.z = x_dots_(2);
+  twist_.linear.x = joint_pos_cmd_(0);
+  twist_.linear.y = joint_pos_cmd_(1);
+  twist_.linear.z = joint_pos_cmd_(2);
 
-  twist_.angular.x = x_dots_(3);//angular_vels_(0);
-  twist_.angular.y = x_dots_(4);//angular_vels_(1);
-  twist_.angular.z = x_dots_(5);//angular_vels_(2);
+  twist_.angular.x = joint_pos_cmd_(3);//angular_vels_(0);
+  twist_.angular.y = joint_pos_cmd_(4);//angular_vels_(1);
+  twist_.angular.z = joint_pos_cmd_(5);//angular_vels_(2);
 
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
 }
 void KinematicController::computePseudoInverse() {
     // Compute the pseudo-inverse using complete orthogonal decomposition
-    //pIJ_linear_ = J.completeOrthogonalDecomposition().pseudoInverse();
-    pIJ_linear_= J_.topRows(3).transpose() *(J_.topRows(3) * J_.topRows(3).transpose()).inverse();
+    //linear_pseudoInverse_ = J.completeOrthogonalDecomposition().pseudoInverse();
+    linear_pseudoInverse_= jacobian_.topRows(3).transpose() *(jacobian_.topRows(3) * jacobian_.topRows(3).transpose()).inverse();
     ROS_INFO_STREAM("Computed PseudoInverse");
 }
 
 
 void KinematicController::computeInverseKinematics() {
+  //TODO: GOTTA CHECK IF ROTATION COUNTS AND ACT ACCORDINGLY
   computePseudoInverse(); // compute the jacobian pseudo inverse
 
-  if (x_dot_ref_.size() != n_joints_) {
-    x_dot_ref_.resize(n_joints_); // Resize if necessary
+  if (ee_vel_ref_.size() != n_joints_) {
+    ee_vel_ref_.resize(n_joints_); // Resize if necessary
   }
-  Vector3d error_pos =x_ref_ - ee_fbk_pose_;
-  x_dot_ref_ = k_att * error_pos; // compute the reference/target ee velocity
-  ROS_INFO_STREAM("Computed x_dot_ref_");
-  if (x_dot_ref_.norm() > max_vel) {
-    x_dot_ref_ = x_dot_ref_ * (max_vel / x_dot_ref_.norm());
+  VectorXd error_pos = ee_ref_pose_ - ee_fbk_pose_;
+  ee_vel_ref_ = k_att * error_pos; // compute the reference/target ee velocity
+  ROS_INFO_STREAM("Computed ee_vel_ref_");
+  if (ee_vel_ref_.norm() > max_vel) {
+    ee_vel_ref_ = ee_vel_ref_ * (max_vel / ee_vel_ref_.norm());
   }
 
   if(!redundancy){
-    q_dot_cmd_ = pIJ_linear_ * x_dot_ref_; // compute the command joint velocities
+    joint_vel_cmd_ = linear_pseudoInverse_ * ee_vel_ref_; // compute the command joint velocities
     }
   else{
-    N_ = I_ - (pIJ_linear_*J_linear_);
+    N_ = I_ - (linear_pseudoInverse_*linear_jacobian_);
     ROS_INFO_STREAM("Computed N");
-    q_dot_cmd_ = (pIJ_linear_ * x_dot_ref_) + (N_* q_dot_0_); //add redundancy resolution term
+    joint_vel_cmd_ = (linear_pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
 	ROS_INFO_STREAM("Computed q_dot_cmd");
   }
-  q_cmd_ = joint_angles_ + (q_dot_cmd_ / loop_rate_); // compute the command joint positions
-  ROS_INFO_STREAM("Final joint command positions: " << q_cmd_.transpose());
+  joint_pos_cmd_ = joint_angles_ + (joint_vel_cmd_ / loop_rate_); // compute the command joint positions
+  ROS_INFO_STREAM("Final joint command positions: " << joint_pos_cmd_.transpose());
 
-  cmd_positions_.data.resize(q_cmd_.size()); // Resize to fit the command positions
-  for (size_t i = 0; i < q_cmd_.size(); ++i) {
-        cmd_positions_.data[i] = q_cmd_[i]; // Fill the array with command positions
+  cmd_positions_.data.resize(joint_pos_cmd_.size()); // Resize to fit the command positions
+  for (size_t i = 0; i < joint_pos_cmd_.size(); ++i) {
+        cmd_positions_.data[i] = joint_pos_cmd_[i]; // Fill the array with command positions
     }
   ROS_INFO_STREAM("Publishing command positions: ");
   cmdPos_pub_.publish(cmd_positions_);

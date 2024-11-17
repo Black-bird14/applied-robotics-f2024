@@ -53,6 +53,9 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       // Store the start time when the movement begins
       start_time_ = ros::Time::now().toSec();
       current_time_ = 0.0;  // Reset the current time
+      fixed_init_pos_(0) = init_pos_(0);
+      fixed_init_pos_(1) = init_pos_(1);
+      fixed_init_pos_(2) = init_pos_(2);
 	  update_ = true;
       ROS_INFO("Success.");
       res.success = true;
@@ -78,7 +81,7 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
 }
 void CubicPolynomialPlanner::update_pose(){
   if (!update_) {
-    //A4--STEP IV
+    //A4--STEP IV--before service call publish default values
     geometry_msgs::Pose pose;
     pose.position.x = default_transl_[0];
     pose.position.y = default_transl_[1];
@@ -119,14 +122,14 @@ void CubicPolynomialPlanner::update_pose(){
 
   time_step = ((3 * pow(current_time_, 2))/pow(target_time_, 2)) - ((2 * pow(current_time_, 3))/pow(target_time_, 3));
 
-  current_pos_= init_pos_ + (time_step * (target_pos_ - init_pos_));
+  current_pos_= fixed_init_pos_ + (time_step * (target_pos_ - init_pos_));
 
   //twist
   // v(t) = s dot(t) * (p_final-p_start)
   // s dot(t) = 6t/T^2 - 6t^2/T^3
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
-  linear_velocity = time_deriv * (target_pos_ - init_pos_);
+  linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
   ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
   ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
   ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");

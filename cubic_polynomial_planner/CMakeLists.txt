@@ -37,6 +37,7 @@ catkin_package(
     highlevel_msgs
 	geometry_msgs
 	rotors_gazebo
+	tf2
   DEPENDS 
 )
 

@@ -43,6 +43,7 @@ private:
     int loop_rate_;
     int k_att;
     bool redundancy;
+    bool orientation;
     double max_vel;
     int n_joints_;
     string urdf_path;
@@ -54,25 +55,23 @@ private:
     string joinT_vel_topic;
 
     std_msgs::Float64MultiArray cmd_positions_;
-    VectorXd joint_lower_limits_;
-    VectorXd joint_upper_limits_;
     VectorXd joint_angles_; // Array to store link lengths
-    VectorXd velocities_;
-    VectorXd q_dots_;
-    VectorXd q_dot_cmd_;
-    VectorXd q_dot_0_;
-    VectorXd q_cmd_;
-    VectorXd x_dots_;
-    VectorXd x_dot_ref_;
-    VectorXd x_ref_;
-    Vector3d ee_fbk_pose_;
+    VectorXd joint_velocity_;//joint velocity q dot
+    VectorXd joint_vel_cmd_; // command joint velocity q dot cmd
+    VectorXd joint_vel_0_; // q dot 0
+    VectorXd joint_pos_cmd_; //command joint position
+    VectorXd ee_velocity_; // end effector velocity x dot
+    VectorXd ee_vel_ref_; //reference end effector velocity x dot ref
+    VectorXd ee_ref_pose_; // reference end effector position x ref
+    pinocchio::SE3 ee_pose_;// Transformation matrix
+    VectorXd ee_fbk_pose_;
     Matrix3d ee_rotation_;
     Quaterniond  ee_quaternion_;
-    Vector3d angular_vels_;
-    MatrixXd J_linear_;
-    MatrixXd J_angular_;
-    MatrixXd pIJ_linear_;
-    MatrixXd J_;
+    MatrixXd linear_jacobian_;
+    MatrixXd angular_jacobian_;
+    MatrixXd linear_pseudoInverse_;
+    MatrixXd pseudoInverse_;
+    MatrixXd jacobian_;
     MatrixXd N_;
     MatrixXd I_;
 

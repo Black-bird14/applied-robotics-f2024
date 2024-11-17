@@ -7,6 +7,10 @@
 #include <Eigen/Geometry>
 #include <geometry_msgs/Pose.h>
 #include <geometry_msgs/Twist.h>
+#include <tf/tf.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2/LinearMath/Matrix3x3.h>
 #include <cmath>
 
 using namespace std;
@@ -32,6 +36,7 @@ private:
     Vector3d target_pos_;
     Vector3d current_pos_;
     Vector3d init_pos_;
+    Vector3d fixed_init_pos_;
     Quaterniond orient_quat_;
 };
 
