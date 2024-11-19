@@ -17,6 +17,7 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   joint_velocity_.resize(n_joints_);
   joint_vel_0_.resize(n_joints_);
   ee_vel_ref_.resize(6);
+  ee_velocity_.resize(6);
   //ee_ref_pose_.resize(7);//include orientation in quaternion
   ee_fbk_pose_= Eigen::Vector3d::Zero();
   ee_rotation_= Eigen::Matrix3d::Identity();
@@ -29,7 +30,7 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   jS_subscriber_ = nh_.subscribe(jS_sub_topic, 2, &KinematicController::jointState_callback, this);
   reF_subscriber_ = nh_.subscribe(reF_sub_topic, 2, &KinematicController::poseRef_callback, this);
   jVel_subscriber_ = nh_.subscribe(joinT_vel_topic, 2, &KinematicController::jointVel_callback, this);
-  ee_id_ = model_.getJointId("end_effector_link")-1;
+  ee_id_ = model_.getJointId("bracelet_link")-1;
   ROS_INFO_STREAM("Inverse Kinematic node initialised.");
 
 }
@@ -133,11 +134,9 @@ void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, jacobian_);
   linear_jacobian_= jacobian_.topRows(3);// Top 3 rows for linear velocity
-  joint_pos_cmd_ = jacobian_ * joint_velocity_;
-
+  ee_velocity_ = jacobian_ * joint_velocity_;
 }
 void KinematicController::computeForwardKinematics(){
-  //TODO: MAYBE USE TRANSFORMATION MATRIX HERE INSTEAD OF SEPARATING POSE AND ROTATION
   forwardKinematics(model_, data_, joint_angles_, joint_velocity_);
   ee_pose_ = data_.oMi[ee_id_];
   ee_fbk_pose_ = ee_pose_.translation();
@@ -155,17 +154,16 @@ void KinematicController::computeForwardKinematics(){
 
   //Compute the twist
   computeXdot();
-  twist_.linear.x = joint_pos_cmd_(0);
-  twist_.linear.y = joint_pos_cmd_(1);
-  twist_.linear.z = joint_pos_cmd_(2);
+  twist_.linear.x = ee_velocity_(0);
+  twist_.linear.y = ee_velocity_(1);
+  twist_.linear.z = ee_velocity_(2);
 
-  twist_.angular.x = joint_pos_cmd_(3);//angular_vels_(0);
-  twist_.angular.y = joint_pos_cmd_(4);//angular_vels_(1);
-  twist_.angular.z = joint_pos_cmd_(5);//angular_vels_(2);
+  twist_.angular.x = ee_velocity_(3);//angular_vels_(0);
+  twist_.angular.y = ee_velocity_(4);//angular_vels_(1);
+  twist_.angular.z = ee_velocity_(5);//angular_vels_(2);
 
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
-    ROS_INFO_STREAM("Published feedback pose and twist to : " <<ee_pose_topic);
 }
 void KinematicController::computePseudoInverse() {
     // Compute the pseudo-inverse using complete orthogonal decomposition

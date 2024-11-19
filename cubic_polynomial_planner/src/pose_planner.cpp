@@ -2,10 +2,11 @@
 
 CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
   	update_ = false;
+    update_ori_ = false;
     target_pos_ = Eigen::Vector3d::Zero();
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
-    orient_quat_ = Eigen::Quaterniond::Identity();
+    orient_quat_.setValue(0.0, 0.0, 0.0, 1.0);
     string pose_topic, twist_topic, sub_topic; //
     nh_.getParam("topic_names/ref_hand_pose", pose_topic);
     nh_.getParam("topic_names/ref_hand_twist", twist_topic);
@@ -36,7 +37,9 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
 
 	pose_pub_.publish(pose);
 	twist_pub_.publish(twist);
-    ROS_INFO_STREAM("Node initialised.");
+    ROS_INFO_STREAM(" Pose Planner Node initialised.");
+    ROS_DEBUG_STREAM("Published defaults from constructor");
+    ROS_INFO_STREAM("update_ is currently set to: " << update_ <<" and update_ori_ is: " << update_ori_);
 }
 
 bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
@@ -96,10 +99,12 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
   init_pos_(1) = initial_pose->position.y;
   init_pos_(2) = initial_pose->position.z;
   // Store the orientation values in class attributes
-  orient_quat_.coeffs()(0) = initial_pose->orientation.x;
-  orient_quat_.coeffs()(1) = initial_pose->orientation.y;
-  orient_quat_.coeffs()(2) = initial_pose->orientation.z;
-  orient_quat_.coeffs()(3) = initial_pose->orientation.w;
+  orient_quat_.setValue(
+    initial_pose->orientation.x,
+    initial_pose->orientation.y,
+    initial_pose->orientation.z,
+    initial_pose->orientation.w
+	);
   orient_quat_.normalize();
 
 }
@@ -126,6 +131,7 @@ void CubicPolynomialPlanner::update_pose(){
 
     pose_pub_.publish(pose);
   	twist_pub_.publish(twist);
+    ROS_DEBUG_STREAM("Published defaults from update_pose()");
     return; // Do not publish anything until a valid move is requested
     }
   current_time_ = ros::Time::now().toSec() - start_time_;
@@ -169,14 +175,13 @@ void CubicPolynomialPlanner::update_pose(){
   pose.position.x = current_pos_(0);
   pose.position.y = current_pos_(1);
   pose.position.z = current_pos_(2);
-  pose.orientation.x = orient_quat_.coeffs()(0);
-  pose.orientation.y = orient_quat_.coeffs()(1);
-  pose.orientation.z = orient_quat_.coeffs()(2);
-  pose.orientation.w = orient_quat_.coeffs()(3);
+  pose.orientation.x = orient_quat_.x();
+  pose.orientation.y = orient_quat_.y();
+  pose.orientation.z = orient_quat_.z();
+  pose.orientation.w = orient_quat_.w();
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
-
 }
 
 void CubicPolynomialPlanner::update_orientation(){
@@ -202,6 +207,7 @@ void CubicPolynomialPlanner::update_orientation(){
 
     pose_pub_.publish(pose);
   	twist_pub_.publish(twist);
+        ROS_DEBUG_STREAM("Published defaults from update_orientation()");
     return; // Do not publish anything until a valid move is requested
     }
   current_time_ = ros::Time::now().toSec() - start_time_;
@@ -231,7 +237,7 @@ void CubicPolynomialPlanner::update_orientation(){
   //TODO: FIGURE OUT HOW TO COMPUTE TWIST WITHOUT POSE
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
-  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << s);
   ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
   ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
@@ -245,10 +251,10 @@ void CubicPolynomialPlanner::update_orientation(){
   pose.position.x = current_pos_(0);
   pose.position.y = current_pos_(1);
   pose.position.z = current_pos_(2);
-  pose.orientation.x = orient_quat_.coeffs()(0);
-  pose.orientation.y = orient_quat_.coeffs()(1);
-  pose.orientation.z = orient_quat_.coeffs()(2);
-  pose.orientation.w = orient_quat_.coeffs()(3);
+  pose.orientation.x = orient_quat_.x();
+  pose.orientation.y = orient_quat_.y();
+  pose.orientation.z = orient_quat_.z();
+  pose.orientation.w = orient_quat_.w();
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
@@ -269,13 +275,14 @@ int main(int argc, char **argv)
     // Set loop rate for publishing messages
     ros::Rate rate(loop_rate); // 500 Hz
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
       ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
     while (ros::ok())
     {
         ros::spinOnce();         // Call callback if any message received
-        planner_node.update_pose();//TODO: ORI????
+        planner_node.update_pose();
+        planner_node.update_orientation();
         rate.sleep();             // Sleep for the remaining time
     }
 
