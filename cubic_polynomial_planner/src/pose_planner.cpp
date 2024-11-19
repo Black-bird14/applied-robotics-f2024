@@ -95,16 +95,10 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
 
   // Store the position values in class attributes
-  init_pos_(0) = initial_pose->position.x;
-  init_pos_(1) = initial_pose->position.y;
-  init_pos_(2) = initial_pose->position.z;
-  // Store the orientation values in class attributes
-  orient_quat_.setValue(
-    initial_pose->orientation.x,
-    initial_pose->orientation.y,
-    initial_pose->orientation.z,
-    initial_pose->orientation.w
-	);
+  init_pos_(0) = initial_pose -> position.x;
+  init_pos_(1) = initial_pose -> position.y;
+  init_pos_(2) = initial_pose -> position.z;
+  tf2::fromMsg(initial_pose -> orientation, orient_quat_) ;
   orient_quat_.normalize();
 
 }
@@ -216,10 +210,6 @@ void CubicPolynomialPlanner::update_orientation(){
           current_time_ = target_time_;  // Clamp to target time
           //update_ = false;  // Stop updating after reaching the target
 }
-  // do the computation and publication
-  // pose(t) = initial pose + s(t)*( target pose−initial pose)
-  //x(t) = x_start + s(t)(x_final - x_start)
-  //s(t)= current_time/T
   double s; //time step
   double time_deriv;
   Eigen::Vector3d angular_velocity;
@@ -235,6 +225,9 @@ void CubicPolynomialPlanner::update_orientation(){
   // v(t) = s dot(t) * (p_final-p_start)
   // s dot(t) = 6t/T^2 - 6t^2/T^3
   //TODO: FIGURE OUT HOW TO COMPUTE TWIST WITHOUT POSE
+  angle_ = target_quat_.angleShortestPath(init_quat_);
+  qs_ = init_quat_.slerp(target_quat_, s);
+
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
   ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << s);
@@ -251,10 +244,10 @@ void CubicPolynomialPlanner::update_orientation(){
   pose.position.x = current_pos_(0);
   pose.position.y = current_pos_(1);
   pose.position.z = current_pos_(2);
-  pose.orientation.x = orient_quat_.x();
-  pose.orientation.y = orient_quat_.y();
-  pose.orientation.z = orient_quat_.z();
-  pose.orientation.w = orient_quat_.w();
+  pose.orientation.x = qs_.x();
+  pose.orientation.y = qs_.y();
+  pose.orientation.z = qs_.z();
+  pose.orientation.w = qs_.w();
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
@@ -275,7 +268,7 @@ int main(int argc, char **argv)
     // Set loop rate for publishing messages
     ros::Rate rate(loop_rate); // 500 Hz
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
       ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
     while (ros::ok())

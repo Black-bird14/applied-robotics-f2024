@@ -37,6 +37,7 @@ private:
     double start_time_;
     double current_time_;
     double target_time_;
+    double angle_;
     vector<double> default_transl_;
     vector<double> default_angular_;
     Vector3d target_pos_;
@@ -48,6 +49,7 @@ private:
     tf2::Quaternion init_quat_;
     tf2::Quaternion target_quat_;
     tf2::Quaternion orient_quat_;
+    tf2::Quaternion qs_;
 
 };
 
