@@ -40,9 +40,8 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
 	pose_pub_.publish(pose);
 	twist_pub_.publish(twist);
     ROS_INFO_STREAM(" Pose Planner Node initialised.");
-
     ROS_DEBUG_STREAM("Published defaults from constructor");
-    //
+
 }
 
 bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
@@ -123,7 +122,6 @@ void CubicPolynomialPlanner::publish_defaults(){
   twist.angular.y = 0.0;
   twist.angular.z = 0.0;
 
-  ROS_INFO_STREAM(" default translation x: " << pose.position.x << ", y: " << pose.position.y << ", z: " << pose.position.z);
   pose_pub_.publish(pose);
   twist_pub_.publish(twist);
 }

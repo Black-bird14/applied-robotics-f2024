@@ -2,7 +2,6 @@
         <rosparam file="$(find kortex_gazebo)/config/gen3_kinematics.yaml" command="load"/>
         <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
         <rosparam file="$(find highlevel_controller)/config/a5.yaml" command="load"/>
-        <param name="ref_vel" value="/gen3/reference/velocity"/>
         <!-- Include pose_planner.launch -->
         <include file="$(find cubic_polynomial_planner)/launch/pose_planner.launch"/>
         <!-- Include joint_planner.launch-->
