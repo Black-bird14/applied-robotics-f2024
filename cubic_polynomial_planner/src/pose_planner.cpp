@@ -3,7 +3,6 @@
 CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
   	update_ = false;
     update_ori_ = false;
-    target_pos_ = Eigen::Vector3d::Zero();
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
     orient_quat_.setValue(0.0, 0.0, 0.0, 1.0);
@@ -23,6 +22,9 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
 	pose.position.x = default_transl_[0];
 	pose.position.y = default_transl_[1];
 	pose.position.z = default_transl_[2];
+    //target_pos_(0) = default_transl_[0];
+    //target_pos_(1) = default_transl_[1];
+    //target_pos_(2) = default_transl_[2];
     tf2::Quaternion q;
     q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
 	pose.orientation = tf2::toMsg(q);
@@ -38,12 +40,12 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
 	pose_pub_.publish(pose);
 	twist_pub_.publish(twist);
     ROS_INFO_STREAM(" Pose Planner Node initialised.");
+
     ROS_DEBUG_STREAM("Published defaults from constructor");
-    ROS_INFO_STREAM("update_ is currently set to: " << update_ <<" and update_ori_ is: " << update_ori_);
+    //
 }
 
 bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
-
     if (req.z<=0) {
       res.success = false;
       ROS_INFO_STREAM("Cannot move to zero, drone will crash :/");
@@ -93,7 +95,6 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
 }
 
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
-
   // Store the position values in class attributes
   init_pos_(0) = initial_pose -> position.x;
   init_pos_(1) = initial_pose -> position.y;
@@ -104,36 +105,37 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
 }
 
 
+void CubicPolynomialPlanner::publish_defaults(){
+  //A4--STEP IV--before service call publish default values
+  geometry_msgs::Pose pose;
+  pose.position.x = default_transl_[0];
+  pose.position.y = default_transl_[1];
+  pose.position.z = default_transl_[2];
+  tf2::Quaternion q;
+  q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
+  pose.orientation = tf2::toMsg(q);
+
+  geometry_msgs::Twist twist;
+  twist.linear.x = 0.0;
+  twist.linear.y = 0.0;
+  twist.linear.z = 0.0;
+  twist.angular.x = 0.0;
+  twist.angular.y = 0.0;
+  twist.angular.z = 0.0;
+
+  ROS_INFO_STREAM(" default translation x: " << pose.position.x << ", y: " << pose.position.y << ", z: " << pose.position.z);
+  pose_pub_.publish(pose);
+  twist_pub_.publish(twist);
+}
+
 void CubicPolynomialPlanner::update_pose(){
-  if (!update_) {
-    //A4--STEP IV--before service call publish default values
-    geometry_msgs::Pose pose;
-    pose.position.x = default_transl_[0];
-    pose.position.y = default_transl_[1];
-    pose.position.z = default_transl_[2];
-    tf2::Quaternion q;
-    q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
-	pose.orientation = tf2::toMsg(q);
-
-  	geometry_msgs::Twist twist;
-  	twist.linear.x = 0.0;
-  	twist.linear.y = 0.0;
-  	twist.linear.z = 0.0;
-  	twist.angular.x = 0.0;
-  	twist.angular.y = 0.0;
-  	twist.angular.z = 0.0;
-
-    pose_pub_.publish(pose);
-  	twist_pub_.publish(twist);
-    ROS_DEBUG_STREAM("Published defaults from update_pose()");
-    return; // Do not publish anything until a valid move is requested
-    }
+  //ROS_DEBUG_STREAM("update_ is currently set to: " << update_ <<" and update_ori_ is: " << update_ori_);
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
-	if (current_time_ > target_time_) {
-          current_time_ = target_time_;  // Clamp to target time
-          //update_ = false;  // Stop updating after reaching the target
-}
+  if (current_time_ > target_time_) {
+    current_time_ = target_time_;  // Clamp to target time
+    //update_ = false;  // Stop updating after reaching the target
+	}
   // do the computation and publication
   // pose(t) = initial pose + s(t)*( target pose−initial pose)
   //x(t) = x_start + s(t)(x_final - x_start)
@@ -152,11 +154,11 @@ void CubicPolynomialPlanner::update_pose(){
   //twist
   // v(t) = s dot(t) * (p_final-p_start)
   // s dot(t) = 6t/T^2 - 6t^2/T^3
-
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
-  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
-  ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+
+  //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
   ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
@@ -176,40 +178,19 @@ void CubicPolynomialPlanner::update_pose(){
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
+
 }
 
 void CubicPolynomialPlanner::update_orientation(){
   //TODO: REMEMBER THAT IT SHOULD BEHAVE THE SAME AS UPDATE POSE BUT JUST THAT THIS IS FOR ORI
   //SO MAKE SURE POSE REMAINS THE SAME THROUGHOUT
-  if (!update_ori_) {
-    //A4--STEP IV--before service call publish default values
-    geometry_msgs::Pose pose;
-    pose.position.x = default_transl_[0];
-    pose.position.y = default_transl_[1];
-    pose.position.z = default_transl_[2];
-    tf2::Quaternion q;
-    q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
-	pose.orientation = tf2::toMsg(q);
 
-  	geometry_msgs::Twist twist;
-  	twist.linear.x = 0.0;
-  	twist.linear.y = 0.0;
-  	twist.linear.z = 0.0;
-  	twist.angular.x = 0.0;
-  	twist.angular.y = 0.0;
-  	twist.angular.z = 0.0;
-
-    pose_pub_.publish(pose);
-  	twist_pub_.publish(twist);
-        ROS_DEBUG_STREAM("Published defaults from update_orientation()");
-    return; // Do not publish anything until a valid move is requested
-    }
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
-	if (current_time_ > target_time_) {
-          current_time_ = target_time_;  // Clamp to target time
-          //update_ = false;  // Stop updating after reaching the target
-}
+  if (current_time_ > target_time_) {
+    current_time_ = target_time_;  // Clamp to target time
+    //update_ = false;  // Stop updating after reaching the target
+	}
   double s; //time step
   double time_deriv;
   Eigen::Vector3d angular_velocity;
@@ -230,8 +211,8 @@ void CubicPolynomialPlanner::update_orientation(){
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
-  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << s);
-  ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+  //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << s);
+  //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
   ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
@@ -252,7 +233,7 @@ void CubicPolynomialPlanner::update_orientation(){
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
 
-}
+    }
 
 
 int main(int argc, char **argv)
@@ -268,14 +249,20 @@ int main(int argc, char **argv)
     // Set loop rate for publishing messages
     ros::Rate rate(loop_rate); // 500 Hz
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
       ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
     while (ros::ok())
     {
         ros::spinOnce();         // Call callback if any message received
-        planner_node.update_pose();
-        planner_node.update_orientation();
+        if(!planner_node.update_ori_ || !planner_node.update_){
+          planner_node.publish_defaults();
+        }
+        else{
+          planner_node.update_pose();
+          planner_node.update_orientation();
+        }
+
         rate.sleep();             // Sleep for the remaining time
     }
 

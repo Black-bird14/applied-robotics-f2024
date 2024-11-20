@@ -20,8 +20,11 @@ using namespace tf2;
 class CubicPolynomialPlanner{
 public:
     CubicPolynomialPlanner(ros::NodeHandle& nh); //Constructor
+    void publish_defaults();
     void update_pose();
-    void update_orientation();
+    void update_orientation();//TODO: ADD A FUNCTION FOR PUBLISHING DEFAULTS
+    bool update_;
+    bool update_ori_;
 private:
     void pose_callback(const geometry_msgs::Pose::ConstPtr &initial_pose);
     bool move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res);
@@ -32,8 +35,6 @@ private:
     ros::Publisher pose_pub_;
     ros::Publisher twist_pub_;
     ros::NodeHandle& nh_;
-    bool update_;
-    bool update_ori_;
     double start_time_;
     double current_time_;
     double target_time_;
