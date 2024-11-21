@@ -14,6 +14,7 @@ find_package(catkin REQUIRED COMPONENTS
         potential_field_planner
         sensor_msgs
         std_msgs
+        tf2
 )
 
 find_package(Eigen3 REQUIRED)
@@ -35,6 +36,7 @@ catkin_package(
         potential_field_planner
         sensor_msgs
         std_msgs
+        tf2
         DEPENDS
 )
 

@@ -20,6 +20,10 @@
 #include <geometry_msgs/Twist.h>
 #include <sensor_msgs/JointState.h>
 #include <std_msgs/Float64MultiArray.h>
+#include <tf/tf.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2/LinearMath/Matrix3x3.h>
 #include <cmath>
 
 using namespace std;
@@ -60,6 +64,7 @@ private:
     double d_task;
     double k_joint;
     double d_joint;
+    double r, p, y;
     string urdf_path;
     string jS_sub_topic;
     string vref_sub_topic;
@@ -75,19 +80,24 @@ private:
     std_msgs::Float64MultiArray torques_;
     Vector3d ee_fbk_pose_;
     Matrix3d ee_rotation_;
-    Quaterniond  ee_quaternion_;
+    //Quaterniond  ee_quaternion_;
 
-    MatrixXd linear_jacobian;
+    MatrixXd linear_jacobian_;
     MatrixXd Tlinear_jacobian_;//Transposed linear jacobian
     MatrixXd linear_pseudo_inverse_;//linear pseudo inverse
-    MatrixXd Tlinear_pseudo_inverse_;//pseudo inverse of transpose Jacobian
+    MatrixXd Tlinear_pseudo_inverse_;//pseudo inverse of transpose linear Jacobian
+    MatrixXd pseudo_inverse_;//pseudo inverse of full Jacobian
+    MatrixXd Tpseudo_inverse_;//pseudo inverse of transpose Jacobian
     MatrixXd jacobian_;
+    MatrixXd jacobian_transpose_;//Transposed jacobian
     MatrixXd jacobian_deriv_;
     MatrixXd I_;
     VectorXd ee_fbk_vel_;//x dot fbk
     VectorXd ee_ref_vel_;//x dot ref
     VectorXd ee_ref_pos_;//x ref
     VectorXd ee_fbk_pos_;//x fbk
+    tf2::Quaternion ee_fbk_quat_;
+    tf2::Quaternion ee_ref_quat_;
 
     VectorXd joint_fbk_pos_;//q_fbk
     VectorXd joint_fbk_vel_;//q dot fbk

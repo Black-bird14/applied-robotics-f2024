@@ -16,6 +16,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   highlevel_msgs
   geometry_msgs
+	tf2
   #rotors_gazebo
 )
 find_package(Eigen3 REQUIRED)
