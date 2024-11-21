@@ -64,6 +64,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
 	  update_ = true;
       ROS_INFO("Success.");
       res.success = true;
+      ROS_INFO_STREAM("Received a service call, now update_ is: "<<update_);
       return true;
     }
 }
@@ -89,6 +90,7 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
 	  update_ori_ = true;
       ROS_INFO("Success.");
       res.success = true;
+      ROS_INFO_STREAM("Received a service call, now update_ori_ is: "<<update_ori_);
       return true;
     }
 }
@@ -257,6 +259,7 @@ int main(int argc, char **argv)
           planner_node.publish_defaults();
         }
         else{
+          ROS_DEBUG_STREAM("About to update either pose or orientation..");
           planner_node.update_pose();
           planner_node.update_orientation();
         }

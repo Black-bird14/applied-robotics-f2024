@@ -53,6 +53,7 @@ private:
     bool received_ref_vel_ = false;
     int loop_rate_;
     bool redundancy;
+    bool orientation;
     double max_vel;
     int n_joints_;
     double k_task;
@@ -76,26 +77,26 @@ private:
     Matrix3d ee_rotation_;
     Quaterniond  ee_quaternion_;
 
-    MatrixXd J_linear_;
-    MatrixXd JT_linear_;
-    MatrixXd pIJ_linear_;
-    MatrixXd pIJT_linear_;//pseudo inverse of transpose Jacobian
-    MatrixXd J_;
-    MatrixXd J_dot_;
+    MatrixXd linear_jacobian;
+    MatrixXd Tlinear_jacobian_;//Transposed linear jacobian
+    MatrixXd linear_pseudo_inverse_;//linear pseudo inverse
+    MatrixXd Tlinear_pseudo_inverse_;//pseudo inverse of transpose Jacobian
+    MatrixXd jacobian_;
+    MatrixXd jacobian_deriv_;
     MatrixXd I_;
-    VectorXd x_dot_fbk_;
-    VectorXd x_dot_ref_;
-    VectorXd x_ref_;
-    VectorXd x_fbk_;
+    VectorXd ee_fbk_vel_;//x dot fbk
+    VectorXd ee_ref_vel_;//x dot ref
+    VectorXd ee_ref_pos_;//x ref
+    VectorXd ee_fbk_pos_;//x fbk
 
-    VectorXd q_fbk_;
-    VectorXd q_dot_fbk_;
-    VectorXd q_dot_ref_;
-    VectorXd q_ref_;
-    VectorXd q_acc_cmd_;//q_dot_dot_cmd
-    VectorXd q_acc_ref_;//q_dot_dot_ref
-    VectorXd x_acc_cmd_;//x_dot_dot_cmd
-    VectorXd x_acc_ref_;//x_dot_dot_ref
+    VectorXd joint_fbk_pos_;//q_fbk
+    VectorXd joint_fbk_vel_;//q dot fbk
+    VectorXd joint_ref_vel_;
+    VectorXd joint_ref_pos_;//q_ref
+    VectorXd joint_cmd_acc_;//q_dot_dot_cmd
+    VectorXd joint_ref_acc_;//q_dot_dot_ref
+    VectorXd ee_cmd_acc_;//x_dot_dot_cmd
+    VectorXd ee_ref_acc_;//x_dot_dot_ref
     VectorXd h_;
     VectorXd tau_;
     MatrixXd M_;

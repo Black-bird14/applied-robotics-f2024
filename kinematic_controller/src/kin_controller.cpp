@@ -129,7 +129,7 @@ void KinematicController::jointVel_callback(const std_msgs::Float64MultiArray::C
     for (size_t i = 0; i < ref_vel->data.size() && i < joint_vel_0_.size(); ++i) {
         joint_vel_0_(i) = ref_vel->data[i];
     }
-    ROS_INFO_STREAM("Received Joint velocities: "<< joint_vel_0_);
+    //ROS_INFO_STREAM("Received Joint velocities: "<< joint_vel_0_);
 }
 void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
