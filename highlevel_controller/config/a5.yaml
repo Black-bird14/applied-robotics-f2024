@@ -1,2 +1,2 @@
 controller:
-  type: dynamics #kinematics
+  type: kinematics #kinematics

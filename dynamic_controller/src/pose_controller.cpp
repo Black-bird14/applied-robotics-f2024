@@ -248,7 +248,7 @@ void PoseController::computePseudoInverse() {
     // Compute the pseudo-inverse for the transposed linear portion of J
     Tlinear_pseudo_inverse_ = linear_pseudo_inverse_.transpose();
 
-    ROS_INFO_STREAM("Computed Pseudo-Inverses");
+    ROS_DEBUG("Computed Pseudo-Inverses");
 }
 
 
@@ -390,7 +390,7 @@ void PoseController::computeTorques(){
     received_joint_states_ = received_ref_pose_ = received_ref_vel_ = false;
   }
   else{
-    ROS_WARN("Did not received all necessary data yet.");
+    ROS_DEBUG("Did not received all necessary data yet.");
     //ROS_INFO_STREAM("received joint states is: "<<received_joint_states_<<", received ref pose is: "<<received_ref_pose_<<", received ref vel is: "<<received_ref_vel_);
   }
 }

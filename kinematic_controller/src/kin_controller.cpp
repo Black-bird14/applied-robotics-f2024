@@ -121,7 +121,7 @@ void KinematicController::jointState_callback(const sensor_msgs::JointState::Con
 void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
     //read reference/target position
     ee_ref_pose_.translation() << reference_pose->position.x, reference_pose->position.y, reference_pose->position.z;
-    Eigen::Quaterniond orientation(reference_pose->orientation.w, reference_pose->orientation.x, reference_pose->orientation.y, reference_pose->orientation.z);
+    Eigen::Quaterniond orientation(reference_pose->orientation.x, reference_pose->orientation.y, reference_pose->orientation.z, reference_pose->orientation.w);
     ee_ref_pose_.rotation() = orientation.toRotationMatrix();
     computeInverseKinematics(); //compute the command joint angles using IK
 }
@@ -135,14 +135,14 @@ void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, jacobian_);
   linear_jacobian_= jacobian_.topRows(3);// Top 3 rows for linear velocity
-  ee_velocity_ = jacobian_ * joint_velocity_;
+  ee_velocity_ = jacobian_ * joint_velocity_;//x dot
 }
 void KinematicController::computeForwardKinematics(){
   forwardKinematics(model_, data_, joint_angles_, joint_velocity_);
   ee_pose_ = data_.oMi[ee_id_];
   ee_fbk_pose_ = ee_pose_.translation();
   ee_rotation_ = ee_pose_.rotation();
-  ee_quaternion_.coeffs() = Eigen::Quaterniond(ee_rotation_).coeffs();
+  ee_quaternion_ = Eigen::Quaterniond(ee_rotation_);
   ee_quaternion_.normalize();
   pose_.position.x = ee_fbk_pose_(0);
   pose_.position.y = ee_fbk_pose_(1);
@@ -169,7 +169,7 @@ void KinematicController::computeForwardKinematics(){
 void KinematicController::computePseudoInverse() {
     // Compute the pseudo-inverse using complete orthogonal decomposition
     //linear_pseudoInverse_ = J.completeOrthogonalDecomposition().pseudoInverse();
-    linear_pseudoInverse_= jacobian_.topRows(3).transpose() *(jacobian_.topRows(3) * jacobian_.topRows(3).transpose()).inverse();
+    linear_pseudoInverse_= linear_jacobian_.transpose() *(linear_jacobian_ * linear_jacobian_.transpose()).inverse();
     pseudoInverse_= jacobian_.transpose() *(jacobian_ * jacobian_.transpose()).inverse();
     //ROS_INFO_STREAM("Computed PseudoInverse");
 }
@@ -179,8 +179,8 @@ void KinematicController::computeInverseKinematics() {
   //TODO: GOTTA CHECK IF ROTATION COUNTS AND ACT ACCORDINGLY
   computePseudoInverse(); // compute the jacobian pseudo inverse
 
-  pinocchio::SE3 error_pose = ee_ref_pose_ * ee_pose_.inverse();
-  VectorXd error_twist = pinocchio::log6(error_pose).toVector();
+  error_pose_ = ee_ref_pose_ * ee_pose_.inverse();
+  VectorXd error_twist = pinocchio::log6(error_pose_).toVector();
   // compute the reference/target ee velocity
   ee_vel_ref_.head<3>() = k_att_lin * error_twist.head<3>();
   ee_vel_ref_.tail<3>() = k_att_ang * error_twist.tail<3>();

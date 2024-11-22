@@ -65,6 +65,7 @@ private:
     VectorXd ee_vel_ref_; //reference end effector velocity x dot ref
     pinocchio::SE3 ee_ref_pose_; // reference end effector position x ref
     pinocchio::SE3 ee_pose_;// Transformation matrix
+    pinocchio::SE3 error_pose_;
     VectorXd ee_fbk_pose_;
     Matrix3d ee_rotation_;
     Quaterniond  ee_quaternion_;

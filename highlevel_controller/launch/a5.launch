@@ -3,9 +3,8 @@
         <rosparam file="$(find kortex_gazebo)/config/gen3_kinematics.yaml" command="load"/>
         <rosparam file="$(find kortex_gazebo)/config/gen3_common.yaml" command="load"/>
         <!-- Include controller.launch-->
-        <!--<include file="$(find kinematic_controller)/launch/controller.launch"/>-->
-        <include file="$(find dynamic_controller)/launch/pose_controller.launch"/>
-
+        <include file="$(find kinematic_controller)/launch/controller.launch"/>
+        <!--<include file="$(find dynamic_controller)/launch/pose_controller.launch"/>-->
         <arg name="paused" value="false"/>
         <arg name="use_sim_time" value="true"/>
 

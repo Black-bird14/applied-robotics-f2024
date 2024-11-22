@@ -78,6 +78,7 @@ private:
     string jTorque_pub_topic;
 
     std_msgs::Float64MultiArray torques_;
+    pinocchio::SE3 ee_pose_;
     Vector3d ee_fbk_pose_;
     Matrix3d ee_rotation_;
     //Quaterniond  ee_quaternion_;

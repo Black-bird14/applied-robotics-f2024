@@ -64,7 +64,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
 	  update_ = true;
       ROS_INFO("Success.");
       res.success = true;
-      ROS_INFO_STREAM("Received a service call, now update_ is: "<<update_);
+      //ROS_INFO_STREAM("target pos: "<<target_pos_);
       return true;
     }
 }
@@ -124,12 +124,13 @@ void CubicPolynomialPlanner::publish_defaults(){
   twist.angular.y = 0.0;
   twist.angular.z = 0.0;
 
+  //ROS_INFO_STREAM("Publishing defaults, default translation is: "<<pose.position);
   pose_pub_.publish(pose);
   twist_pub_.publish(twist);
 }
 
 void CubicPolynomialPlanner::update_pose(){
-  //ROS_DEBUG_STREAM("update_ is currently set to: " << update_ <<" and update_ori_ is: " << update_ori_);
+  //TODO: FIX THIS
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
   if (current_time_ > target_time_) {
@@ -149,7 +150,7 @@ void CubicPolynomialPlanner::update_pose(){
 
   time_step = ((3 * pow(current_time_, 2))/pow(target_time_, 2)) - ((2 * pow(current_time_, 3))/pow(target_time_, 3));
 
-  current_pos_= fixed_init_pos_ + (time_step * (target_pos_ - init_pos_));
+  current_pos_= fixed_init_pos_ + (time_step * (target_pos_ - fixed_init_pos_));
 
   //twist
   // v(t) = s dot(t) * (p_final-p_start)
@@ -171,10 +172,13 @@ void CubicPolynomialPlanner::update_pose(){
   pose.position.x = current_pos_(0);
   pose.position.y = current_pos_(1);
   pose.position.z = current_pos_(2);
-  pose.orientation.x = orient_quat_.x();
-  pose.orientation.y = orient_quat_.y();
-  pose.orientation.z = orient_quat_.z();
-  pose.orientation.w = orient_quat_.w();
+  tf2::Quaternion q;
+  q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
+  pose.orientation = tf2::toMsg(q);
+  //pose.orientation.x = orient_quat_.x();
+  //pose.orientation.y = orient_quat_.y();
+  //pose.orientation.z = orient_quat_.z();
+  //pose.orientation.w = orient_quat_.w();
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
@@ -213,7 +217,7 @@ void CubicPolynomialPlanner::update_orientation(){
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
   //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << s);
   //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
-  ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
+  //ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
   twist.linear.y = linear_velocity(1);
@@ -255,11 +259,10 @@ int main(int argc, char **argv)
     while (ros::ok())
     {
         ros::spinOnce();         // Call callback if any message received
-        if(!planner_node.update_ori_ || !planner_node.update_){
+        if(!planner_node.update_ori_ && !planner_node.update_){
           planner_node.publish_defaults();
         }
         else{
-          ROS_DEBUG_STREAM("About to update either pose or orientation..");
           planner_node.update_pose();
           planner_node.update_orientation();
         }
