@@ -35,6 +35,7 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
 
 }
 
+
 bool KinematicController::readParameters() {
     ROS_INFO_STREAM("Reading parameters from KinematicController.");
     if (!nh_.getParam("gen3/urdf_file_name", urdf_path)) {
@@ -116,6 +117,7 @@ bool KinematicController::readParameters() {
     return true;
 }
 
+
 void KinematicController::jointState_callback(const sensor_msgs::JointState::ConstPtr& joint_states){
   for (int i = 0; i < n_joints_; ++i) {
         if (i < joint_states->position.size()) { // Check to avoid out-of-bounds access
@@ -123,33 +125,40 @@ void KinematicController::jointState_callback(const sensor_msgs::JointState::Con
             joint_velocity_(i) = joint_states -> velocity[i]; //retrieve joint velocities q dot
         }
     }
-  //ROS_INFO_STREAM("Received Joint States:");
 
   computeForwardKinematics();
 }
 
+
 void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
     //read reference/target position
+    ROS_DEBUG_STREAM("Received reference positions x: " << reference_pose -> position.x << " y: " << reference_pose -> position.y << " z: " << reference_pose -> position.z);
     ee_ref_pose_.translation() << reference_pose->position.x, reference_pose->position.y, reference_pose->position.z;
+    ROS_DEBUG_STREAM("eee_ref_pose translation x: " << ee_ref_pose_.translation());
     Eigen::Quaterniond orientation(reference_pose->orientation.x, reference_pose->orientation.y, reference_pose->orientation.z, reference_pose->orientation.w);
     ee_ref_pose_.rotation() = orientation.toRotationMatrix();
     computeInverseKinematics(); //compute the command joint angles using IK
 }
+
+
 void KinematicController::jointVel_callback(const std_msgs::Float64MultiArray::ConstPtr& ref_vel){
     for (size_t i = 0; i < ref_vel->data.size() && i < joint_vel_0_.size(); ++i) {
         joint_vel_0_(i) = ref_vel->data[i];
     }
     //ROS_INFO_STREAM("Received Joint velocities: "<< joint_vel_0_);
 }
+
+
 void KinematicController::computeXdot(){
   computeJointJacobians(model_, data_);
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, jacobian_);
   linear_jacobian_= jacobian_.topRows(3);// Top 3 rows for linear velocity
   ee_velocity_ = jacobian_ * joint_velocity_;//x dot
-  ROS_DEBUG_STREAM("Computed ee velocity: ");
 }
+
+
 void KinematicController::computeForwardKinematics(){
-  forwardKinematics(model_, data_, joint_angles_, joint_velocity_);
+  computeAllTerms(model_, data_, joint_angles_, joint_velocity_);
   ee_pose_ = data_.oMi[ee_id_];
   ee_fbk_pose_ = ee_pose_.translation();
   ee_rotation_ = ee_pose_.rotation();
@@ -190,12 +199,12 @@ void KinematicController::computeForwardKinematics(){
                       << twist_.angular.y << ", "
                       << twist_.angular.z << "]");*/
 }
+
+
 void KinematicController::computePseudoInverse() {
-    // Compute the pseudo-inverse using complete orthogonal decomposition
-    //linear_pseudoInverse_ = J.completeOrthogonalDecomposition().pseudoInverse();
     linear_pseudoInverse_= linear_jacobian_.transpose() *(linear_jacobian_ * linear_jacobian_.transpose()).inverse();
     pseudoInverse_= jacobian_.transpose() *(jacobian_ * jacobian_.transpose()).inverse();
-    ROS_DEBUG_STREAM("Computed PseudoInverse");
+    //ROS_DEBUG_STREAM("Computed PseudoInverse");
 }
 
 
@@ -237,7 +246,7 @@ void KinematicController::computeInverseKinematics() {
 
         joint_vel_cmd_ = pseudoInverse_ * ee_vel_ref_;
     }
-    ROS_DEBUG_STREAM("Computed cmd joint velocity");
+    //ROS_DEBUG_STREAM("Computed cmd joint velocity");
     }
   else{
     if(!orientation){
@@ -251,7 +260,7 @@ void KinematicController::computeInverseKinematics() {
         N_ = I_ - (pseudoInverse_ * jacobian_);
         //ROS_INFO_STREAM("Computed N");
         joint_vel_cmd_ = (pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
-        ROS_DEBUG_STREAM("Computed q_dot_cmd");
+        //ROS_DEBUG_STREAM("Computed q_dot_cmd");
     }
     for (int i = 0; i < joint_vel_cmd_.size(); ++i) {
      if (joint_vel_cmd_(i) > joint_max_vel) {

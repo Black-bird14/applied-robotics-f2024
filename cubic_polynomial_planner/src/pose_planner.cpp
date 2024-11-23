@@ -71,7 +71,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
 
 bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
 
-    if (req.z<=0) {
+    if (req.z<0) {
       res.success = false;
       ROS_INFO_STREAM("Cannot move to zero, drone will crash :/");
       return false;
@@ -86,7 +86,9 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
       start_time_ = ros::Time::now().toSec();
       current_time_ = 0.0;  // Reset the current time
       init_quat_ = orient_quat_;
-
+        fixed_init_pos_(0) = init_pos_(0);
+        fixed_init_pos_(1) = init_pos_(1);
+        fixed_init_pos_(2) = init_pos_(2);
 	  update_ori_ = true;
       ROS_INFO("Success.");
       res.success = true;
@@ -209,7 +211,7 @@ void CubicPolynomialPlanner::update_orientation(){
 	}
   double s; //time step
   double time_deriv;
-  Eigen::Vector3d angular_velocity;
+  Eigen::Vector3d angular_velocity = Eigen::Vector3d::Zero();
   Eigen::Vector3d linear_velocity;
   geometry_msgs::Twist twist;
   geometry_msgs::Pose pose;
@@ -222,7 +224,7 @@ void CubicPolynomialPlanner::update_orientation(){
   // v(t) = s dot(t) * (p_final-p_start)
   // s dot(t) = 6t/T^2 - 6t^2/T^3
   //TODO: FIGURE OUT HOW TO COMPUTE TWIST WITHOUT POSE
-  angle_ = target_quat_.angleShortestPath(init_quat_);
+  //angle_ = target_quat_.angleShortestPath(init_quat_);
   qs_ = init_quat_.slerp(target_quat_, s);
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
@@ -274,9 +276,17 @@ int main(int argc, char **argv)
         if(!planner_node.update_ori_ && !planner_node.update_){
           planner_node.publish_defaults();
         }
-        else{
-          planner_node.update_pose();
-          planner_node.update_orientation();
+        else if (planner_node.current_time_ < planner_node.target_time_) {
+            // Update pose or orientation during movement
+            if (planner_node.update_) {
+                planner_node.update_pose();
+            }
+            if (planner_node.update_ori_) {
+                planner_node.update_orientation();
+            }
+        }
+        else if (planner_node.current_time_ >= planner_node.target_time_ && planner_node.current_time_ > 0) {
+            continue;
         }
 
         rate.sleep();             // Sleep for the remaining time

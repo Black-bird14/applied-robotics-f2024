@@ -25,6 +25,8 @@ public:
     void update_orientation();//TODO: ADD A FUNCTION FOR PUBLISHING DEFAULTS
     bool update_;
     bool update_ori_;
+    double current_time_;
+    double target_time_;
 private:
     void pose_callback(const geometry_msgs::Pose::ConstPtr &initial_pose);
     bool move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res);
@@ -36,8 +38,6 @@ private:
     ros::Publisher twist_pub_;
     ros::NodeHandle& nh_;
     double start_time_;
-    double current_time_;
-    double target_time_;
     double angle_;
     vector<double> default_transl_;
     vector<double> default_angular_;
