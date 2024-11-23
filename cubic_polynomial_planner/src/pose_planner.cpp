@@ -81,6 +81,7 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
       target_ori_rpy_(1) = req.y;
       target_ori_rpy_(2) = req.z;
       target_quat_.setRPY(target_ori_rpy_(0), target_ori_rpy_(1), target_ori_rpy_(2));
+      target_quat_.normalize();
       target_time_ = req.T;
       // Store the start time when the movement begins
       start_time_ = ros::Time::now().toSec();
@@ -92,7 +93,6 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
 	  update_ori_ = true;
       ROS_INFO("Success.");
       res.success = true;
-      ROS_INFO_STREAM("Received a service call, now update_ori_ is: "<<update_ori_);
       return true;
     }
 }
@@ -218,20 +218,14 @@ void CubicPolynomialPlanner::update_orientation(){
 
   s = current_time_/target_time_;
 
-  current_pos_= fixed_init_pos_;//KEEP POSE THE SAME
+  current_pos_= init_pos_;//KEEP POSE THE SAME
 
-  //twist
-  // v(t) = s dot(t) * (p_final-p_start)
-  // s dot(t) = 6t/T^2 - 6t^2/T^3
-  //TODO: FIGURE OUT HOW TO COMPUTE TWIST WITHOUT POSE
   //angle_ = target_quat_.angleShortestPath(init_quat_);
   qs_ = init_quat_.slerp(target_quat_, s);
 
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
-  //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << s);
-  //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
-  //ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
+
 
   twist.linear.x = linear_velocity(0);
   twist.linear.y = linear_velocity(1);

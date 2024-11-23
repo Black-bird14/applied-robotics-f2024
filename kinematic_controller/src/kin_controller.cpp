@@ -301,7 +301,7 @@ int main(int argc, char **argv)
     // Create an object of the MyRosNode class
     KinematicController controller(nh);
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
       ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
 	controller.run();
