@@ -87,7 +87,17 @@ bool KinematicController::readParameters() {
         return false;
     }
 
-    if (!nh_.getParam("gen3/linear/max_velocity", max_vel)) {
+    if (!nh_.getParam("gen3/linear/max_velocity", lin_max_vel)) {
+        ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("gen3/angular/max_velocity", ang_max_vel)) {
+        ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
+        return false;
+    }
+
+    if (!nh_.getParam("gen3/joint/max_velocity", joint_max_vel)) {
         ROS_ERROR("Failed to get 'gen3/linear/max_velocity' parameter");
         return false;
     }
@@ -136,13 +146,15 @@ void KinematicController::computeXdot(){
   getJointJacobian(model_, data_, ee_id_, ReferenceFrame::LOCAL_WORLD_ALIGNED, jacobian_);
   linear_jacobian_= jacobian_.topRows(3);// Top 3 rows for linear velocity
   ee_velocity_ = jacobian_ * joint_velocity_;//x dot
+  ROS_DEBUG_STREAM("Computed ee velocity: ");
 }
 void KinematicController::computeForwardKinematics(){
   forwardKinematics(model_, data_, joint_angles_, joint_velocity_);
   ee_pose_ = data_.oMi[ee_id_];
   ee_fbk_pose_ = ee_pose_.translation();
   ee_rotation_ = ee_pose_.rotation();
-  ee_quaternion_ = Eigen::Quaterniond(ee_rotation_);
+
+  pinocchio::quaternion::assignQuaternion(ee_quaternion_ , ee_rotation_);
   ee_quaternion_.normalize();
   pose_.position.x = ee_fbk_pose_(0);
   pose_.position.y = ee_fbk_pose_(1);
@@ -165,30 +177,56 @@ void KinematicController::computeForwardKinematics(){
 
   ee_pose_pub_.publish(pose_);
   ee_twist_pub_.publish(twist_);
+
+  /*ROS_DEBUG_STREAM("Publishing Pose: ["
+                    << pose_.position.x << ", "
+                    << pose_.position.y << ", "
+                    << pose_.position.z << "]");
+    ROS_DEBUG_STREAM("Publishing Twist: ["
+                      << twist_.linear.x << ", "
+                      << twist_.linear.y << ", "
+                      << twist_.linear.z << ", "
+                      << twist_.angular.x << ", "
+                      << twist_.angular.y << ", "
+                      << twist_.angular.z << "]");*/
 }
 void KinematicController::computePseudoInverse() {
     // Compute the pseudo-inverse using complete orthogonal decomposition
     //linear_pseudoInverse_ = J.completeOrthogonalDecomposition().pseudoInverse();
     linear_pseudoInverse_= linear_jacobian_.transpose() *(linear_jacobian_ * linear_jacobian_.transpose()).inverse();
     pseudoInverse_= jacobian_.transpose() *(jacobian_ * jacobian_.transpose()).inverse();
-    //ROS_INFO_STREAM("Computed PseudoInverse");
+    ROS_DEBUG_STREAM("Computed PseudoInverse");
 }
 
 
 void KinematicController::computeInverseKinematics() {
   //TODO: GOTTA CHECK IF ROTATION COUNTS AND ACT ACCORDINGLY
   computePseudoInverse(); // compute the jacobian pseudo inverse
-
-  error_pose_ = ee_ref_pose_ * ee_pose_.inverse();
-  VectorXd error_twist = pinocchio::log6(error_pose_).toVector();
+  VectorXd error_twist_lin = ee_ref_pose_.translation() - ee_fbk_pose_;
+  //ROS_DEBUG_STREAM("Computed lin twist error");
+  Eigen::Matrix3d rot_err_ = ee_ref_pose_.rotation() * ee_pose_.rotation().transpose() ;
+  Eigen::AngleAxisd angleAxis(rot_err_);
+  double angle = angleAxis.angle();                 // Rotation angle in radians
+  Eigen::Vector3d axis = angleAxis.axis();          // Rotation axis (unit vector)
+  VectorXd error_twist_ang = angle * angleAxis.axis().transpose();
+  //ROS_DEBUG_STREAM("Computed ang twist error");
   // compute the reference/target ee velocity
-  ee_vel_ref_.head<3>() = k_att_lin * error_twist.head<3>();
-  ee_vel_ref_.tail<3>() = k_att_ang * error_twist.tail<3>();
-  double norm = ee_vel_ref_.norm();
-  if (norm > max_vel) {
-    ee_vel_ref_ =  ee_vel_ref_ * ( max_vel/ norm);
+  ee_vel_ref_.head<3>() = k_att_lin * error_twist_lin;
+  //ROS_DEBUG_STREAM("Computed linear velocity");
+  ee_vel_ref_.tail<3>() = k_att_ang * error_twist_ang;
+  //ROS_DEBUG_STREAM("Computed angular velocity");
+  double norml = ee_vel_ref_.head<3>().norm();
+  if (norml > lin_max_vel) {
+    ee_vel_ref_.head<3>() =  ee_vel_ref_.head<3>() * ( lin_max_vel/ norml);
   }
 
+  double norma = ee_vel_ref_.tail<3>().norm();
+  if (norma > ang_max_vel) {
+    ee_vel_ref_.tail<3>() =  ee_vel_ref_.tail<3>() * ( ang_max_vel/ norma);
+  }
+
+
+  //ROS_DEBUG_STREAM("Computed ee ref velocity");
   if(!redundancy){
 
     if(!orientation){
@@ -199,6 +237,7 @@ void KinematicController::computeInverseKinematics() {
 
         joint_vel_cmd_ = pseudoInverse_ * ee_vel_ref_;
     }
+    ROS_DEBUG_STREAM("Computed cmd joint velocity");
     }
   else{
     if(!orientation){
@@ -208,11 +247,19 @@ void KinematicController::computeInverseKinematics() {
         //ROS_INFO_STREAM("Computed q_dot_cmd");
     }
     else{
-
+		//ROS_DEBUG_STREAM("Computed N");
         N_ = I_ - (pseudoInverse_ * jacobian_);
         //ROS_INFO_STREAM("Computed N");
         joint_vel_cmd_ = (pseudoInverse_ * ee_vel_ref_) + (N_* joint_vel_0_); //add redundancy resolution term
-        //ROS_INFO_STREAM("Computed q_dot_cmd");
+        ROS_DEBUG_STREAM("Computed q_dot_cmd");
+    }
+    for (int i = 0; i < joint_vel_cmd_.size(); ++i) {
+     if (joint_vel_cmd_(i) > joint_max_vel) {
+       joint_vel_cmd_(i) = joint_max_vel;
+        }
+     else if (joint_vel_cmd_(i) < -joint_max_vel) {
+          joint_vel_cmd_(i) = -joint_max_vel;
+        }
     }
   }
   joint_pos_cmd_ = joint_angles_ + (joint_vel_cmd_ / loop_rate_); // compute the command joint positions

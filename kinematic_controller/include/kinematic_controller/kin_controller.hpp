@@ -45,7 +45,9 @@ private:
     int k_att_ang;
     bool redundancy;
     bool orientation;
-    double max_vel;
+    double lin_max_vel;
+    double ang_max_vel;
+    double joint_max_vel;
     int n_joints_;
     string urdf_path;
     string ee_pose_topic;

@@ -160,7 +160,7 @@ void CubicPolynomialPlanner::update_pose(){
 
   //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
   //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
-  ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
+  //ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
   twist.linear.y = linear_velocity(1);
@@ -182,7 +182,19 @@ void CubicPolynomialPlanner::update_pose(){
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
+   /* ROS_DEBUG_STREAM("Publishing Pose: ["
+                    << pose.position.x << ", "
+                    << pose.position.y << ", "
+                    << pose.position.z << "]");
+    ROS_DEBUG_STREAM("Publishing Twist: ["
+                      << twist.linear.x << ", "
+                      << twist.linear.y << ", "
+                      << twist.linear.z << ", "
+                      << twist.angular.x << ", "
+                      << twist.angular.y << ", "
+                      << twist.angular.z << "]");
 
+*/
 }
 
 void CubicPolynomialPlanner::update_orientation(){
