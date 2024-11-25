@@ -15,9 +15,14 @@ KinematicController::KinematicController(ros::NodeHandle& nh) : nh_(nh){
   jacobian_ = MatrixXd::Zero(6, model_.nv);
   joint_angles_.resize(n_joints_);
   joint_velocity_.resize(n_joints_);
+  joint_angles_.setZero();
+  joint_velocity_.setZero();
   joint_vel_0_.resize(n_joints_);
+  joint_vel_0_.setZero();
   ee_vel_ref_.resize(6);
   ee_velocity_.resize(6);
+  ee_vel_ref_.setZero();
+  ee_velocity_.setZero();
   //ee_ref_pose_.resize(7);//include orientation in quaternion
   ee_fbk_pose_= Eigen::Vector3d::Zero();
   ee_rotation_= Eigen::Matrix3d::Identity();
@@ -134,7 +139,6 @@ void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& 
     //read reference/target position
     ROS_DEBUG_STREAM("Received reference positions x: " << reference_pose -> position.x << " y: " << reference_pose -> position.y << " z: " << reference_pose -> position.z);
     ee_ref_pose_.translation() << reference_pose->position.x, reference_pose->position.y, reference_pose->position.z;
-    ROS_DEBUG_STREAM("eee_ref_pose translation x: " << ee_ref_pose_.translation());
     Eigen::Quaterniond orientation(reference_pose->orientation.x, reference_pose->orientation.y, reference_pose->orientation.z, reference_pose->orientation.w);
     ee_ref_pose_.rotation() = orientation.toRotationMatrix();
     computeInverseKinematics(); //compute the command joint angles using IK
@@ -158,7 +162,7 @@ void KinematicController::computeXdot(){
 
 
 void KinematicController::computeForwardKinematics(){
-  computeAllTerms(model_, data_, joint_angles_, joint_velocity_);
+  forwardKinematics(model_, data_, joint_angles_, joint_velocity_);
   ee_pose_ = data_.oMi[ee_id_];
   ee_fbk_pose_ = ee_pose_.translation();
   ee_rotation_ = ee_pose_.rotation();

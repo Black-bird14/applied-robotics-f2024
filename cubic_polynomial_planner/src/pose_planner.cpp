@@ -3,6 +3,8 @@
 CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
   	update_ = false;
     update_ori_ = false;
+    stop_ori_ = false;
+    stop_pos_ = false;
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
     orient_quat_.setValue(0.0, 0.0, 0.0, 1.0);
@@ -62,6 +64,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       fixed_init_pos_(1) = init_pos_(1);
       fixed_init_pos_(2) = init_pos_(2);
 	  update_ = true;
+      stop_pos_ = false;
       ROS_INFO("Success.");
       res.success = true;
       //ROS_INFO_STREAM("target pos: "<<target_pos_);
@@ -91,8 +94,10 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
         fixed_init_pos_(1) = init_pos_(1);
         fixed_init_pos_(2) = init_pos_(2);
 	  update_ori_ = true;
+      stop_ori_ = false;
       ROS_INFO("Success.");
       res.success = true;
+
       return true;
     }
 }
@@ -104,7 +109,8 @@ void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& 
   init_pos_(2) = initial_pose -> position.z;
   tf2::fromMsg(initial_pose -> orientation, orient_quat_) ;
   orient_quat_.normalize();
-
+  //ROS_DEBUG_STREAM("Current Orientation (quaternion): [" << orient_quat_.x() << ", "
+                     // << orient_quat_.y() << ", " << orient_quat_.z() << ", " << orient_quat_.w() << "]");
 }
 
 
@@ -116,6 +122,7 @@ void CubicPolynomialPlanner::publish_defaults(){
   pose.position.z = default_transl_[2];
   tf2::Quaternion q;
   q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
+  q.normalize();
   pose.orientation = tf2::toMsg(q);
 
   geometry_msgs::Twist twist;
@@ -126,18 +133,21 @@ void CubicPolynomialPlanner::publish_defaults(){
   twist.angular.y = 0.0;
   twist.angular.z = 0.0;
 
-  //ROS_INFO_STREAM("Publishing defaults, default translation is: "<<pose.position);
+
   pose_pub_.publish(pose);
   twist_pub_.publish(twist);
+
 }
 
 void CubicPolynomialPlanner::update_pose(){
   //TODO: FIX THIS
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
-  if (current_time_ > target_time_) {
+  if (current_time_ >= target_time_) {
     current_time_ = target_time_;  // Clamp to target time
-    //update_ = false;  // Stop updating after reaching the target
+    stop_pos_ = true;
+    target_time_ = 0.0;
+    return;
 	}
   // do the computation and publication
   // pose(t) = initial pose + s(t)*( target pose−initial pose)
@@ -160,8 +170,8 @@ void CubicPolynomialPlanner::update_pose(){
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
 
-  //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
-  //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
   //ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
@@ -177,10 +187,6 @@ void CubicPolynomialPlanner::update_pose(){
   tf2::Quaternion q;
   q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
   pose.orientation = tf2::toMsg(q);
-  //pose.orientation.x = orient_quat_.x();
-  //pose.orientation.y = orient_quat_.y();
-  //pose.orientation.z = orient_quat_.z();
-  //pose.orientation.w = orient_quat_.w();
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
@@ -207,32 +213,32 @@ void CubicPolynomialPlanner::update_orientation(){
   // Check if the move is completed (i.e., time has reached the target time)
   if (current_time_ > target_time_) {
     current_time_ = target_time_;  // Clamp to target time
-    //update_ = false;  // Stop updating after reaching the target
+    stop_ori_ = true;
+    target_time_ = 0.0;
+    return;
 	}
   double s; //time step
-  double time_deriv;
-  Eigen::Vector3d angular_velocity = Eigen::Vector3d::Zero();
-  Eigen::Vector3d linear_velocity;
+
   geometry_msgs::Twist twist;
   geometry_msgs::Pose pose;
 
   s = current_time_/target_time_;
 
-  current_pos_= init_pos_;//KEEP POSE THE SAME
+  current_pos_= fixed_init_pos_;//KEEP POSE THE SAME
 
   //angle_ = target_quat_.angleShortestPath(init_quat_);
   qs_ = init_quat_.slerp(target_quat_, s);
 
-  time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
-  linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
+  ROS_INFO_STREAM("Fixed translation: [" << current_pos_(0) << ", "
+                      << current_pos_(1) << ", " << current_pos_(2) << "]");
 
 
-  twist.linear.x = linear_velocity(0);
-  twist.linear.y = linear_velocity(1);
-  twist.linear.z = linear_velocity(2);
-  twist.angular.x = angular_velocity(0);
-  twist.angular.y = angular_velocity(1);
-  twist.angular.z = angular_velocity(2);
+   twist.linear.x = 0.0;
+   twist.linear.y = 0.0;
+   twist.linear.z = 0.0;
+   twist.angular.x = 0.0;
+   twist.angular.y = 0.0;
+   twist.angular.z = 0.0;
 
   pose.position.x = current_pos_(0);
   pose.position.y = current_pos_(1);
@@ -270,17 +276,15 @@ int main(int argc, char **argv)
         if(!planner_node.update_ori_ && !planner_node.update_){
           planner_node.publish_defaults();
         }
-        else if (planner_node.current_time_ < planner_node.target_time_) {
+
+        else if (planner_node.target_time_ > 0) {
             // Update pose or orientation during movement
-            if (planner_node.update_) {
+            if (!planner_node.stop_pos_ && planner_node.update_) {
                 planner_node.update_pose();
             }
-            if (planner_node.update_ori_) {
+            else if (!planner_node.stop_ori_ && planner_node.update_ori_) {
                 planner_node.update_orientation();
             }
-        }
-        else if (planner_node.current_time_ >= planner_node.target_time_ && planner_node.current_time_ > 0) {
-            continue;
         }
 
         rate.sleep();             // Sleep for the remaining time

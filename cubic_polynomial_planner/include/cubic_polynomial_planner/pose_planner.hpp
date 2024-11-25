@@ -25,6 +25,8 @@ public:
     void update_orientation();//TODO: ADD A FUNCTION FOR PUBLISHING DEFAULTS
     bool update_;
     bool update_ori_;
+    bool stop_ori_;
+    bool stop_pos_;
     double current_time_;
     double target_time_;
 private:
