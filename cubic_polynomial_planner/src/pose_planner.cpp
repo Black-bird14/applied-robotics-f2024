@@ -222,7 +222,7 @@ void CubicPolynomialPlanner::update_orientation(){
   geometry_msgs::Twist twist;
   geometry_msgs::Pose pose;
 
-  s = current_time_/target_time_;
+  s = ((3 * pow(current_time_, 2))/pow(target_time_, 2)) - ((2 * pow(current_time_, 3))/pow(target_time_, 3));
 
   current_pos_= fixed_init_pos_;//KEEP POSE THE SAME
 
