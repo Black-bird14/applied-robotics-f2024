@@ -76,7 +76,7 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
 
     if (req.z<0) {
       res.success = false;
-      ROS_INFO_STREAM("Cannot move to zero, drone will crash :/");
+      ROS_INFO_STREAM("Cannot move to less than zero, on z axis");
       return false;
     }
     else{
@@ -228,9 +228,6 @@ void CubicPolynomialPlanner::update_orientation(){
 
   //angle_ = target_quat_.angleShortestPath(init_quat_);
   qs_ = init_quat_.slerp(target_quat_, s);
-
-  ROS_INFO_STREAM("Fixed translation: [" << current_pos_(0) << ", "
-                      << current_pos_(1) << ", " << current_pos_(2) << "]");
 
 
    twist.linear.x = 0.0;

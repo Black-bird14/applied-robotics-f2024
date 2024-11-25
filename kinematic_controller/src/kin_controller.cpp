@@ -229,6 +229,7 @@ void KinematicController::computeInverseKinematics() {
   ee_vel_ref_.tail<3>() = k_att_ang * error_twist_ang;
   //ROS_DEBUG_STREAM("Computed angular velocity");
   double norml = ee_vel_ref_.head<3>().norm();
+  
   if (norml > lin_max_vel) {
     ee_vel_ref_.head<3>() =  ee_vel_ref_.head<3>() * ( lin_max_vel/ norml);
   }
