@@ -5,7 +5,4 @@
         <!-- Include joint_planner.launch-->
         <include file="$(find potential_field_planner)/launch/joint_planner.launch"/>
         <node name="inverse_kinematic_controller"  pkg="kinematic_controller" type="inverse_kinematic_controller" output="screen"/>
-        <arg name="paused" value="false"/>
-        <arg name="use_sim_time" value="true"/>
-
 </launch>

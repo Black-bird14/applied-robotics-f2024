@@ -10,8 +10,17 @@
 
   <buildtool_depend>catkin</buildtool_depend>
   <build_depend>roscpp</build_depend>
+  <build_depend>kinematic_controller</build_depend>
+  <build_depend>cubic_polynomial_planner</build_depend>
+  <build_depend>potential_field_planner</build_depend>
   <build_export_depend>roscpp</build_export_depend>
+  <build_export_depend>kinematic_controller</build_export_depend>
+  <build_export_depend>cubic_polynomial_planner</build_export_depend>
+  <build_export_depend>potential_field_planner</build_export_depend>
   <exec_depend>roscpp</exec_depend>
+  <exec_depend>kinematic_controller</exec_depend>
+  <exec_depend>cubic_polynomial_planner</exec_depend>
+  <exec_depend>potential_field_planner</exec_depend>
 
   <export>
 

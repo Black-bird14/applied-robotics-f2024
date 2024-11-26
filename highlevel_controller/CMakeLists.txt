@@ -3,14 +3,20 @@ project(highlevel_controller)
 
 find_package(catkin REQUIRED COMPONENTS
   roscpp
+    kinematic_controller
 )
 
 
 catkin_package(
-#  INCLUDE_DIRS include
-#  LIBRARIES highlevel_controller
-#  CATKIN_DEPENDS roscpp
-#  DEPENDS system_lib
+        INCLUDE_DIRS
+        include
+        LIBRARIES
+        CATKIN_DEPENDS
+        roscpp
+        kinematic_controller
+        cubic_polynomial_planner
+        potential_field_planner
+        DEPENDS
 )
 
 ###########

@@ -173,10 +173,10 @@ void KinematicController::computeForwardKinematics(){
   pose_.position.y = ee_fbk_pose_(1);
   pose_.position.z = ee_fbk_pose_(2);
 
-  pose_.orientation.x =  ee_quaternion_.coeffs()(0);
-  pose_.orientation.y = ee_quaternion_.coeffs()(1);
-  pose_.orientation.z = ee_quaternion_.coeffs()(2);
-  pose_.orientation.w = ee_quaternion_.coeffs()(3);
+  pose_.orientation.x =  ee_quaternion_.x();
+  pose_.orientation.y = ee_quaternion_.y();
+  pose_.orientation.z = ee_quaternion_.z();
+  pose_.orientation.w = ee_quaternion_.w();
 
   //Compute the twist
   computeXdot();
