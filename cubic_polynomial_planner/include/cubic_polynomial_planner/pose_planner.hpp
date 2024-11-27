@@ -41,6 +41,7 @@ private:
     ros::NodeHandle& nh_;
     double start_time_;
     double angle_;
+
     vector<double> default_transl_;
     vector<double> default_angular_;
     Vector3d target_pos_;

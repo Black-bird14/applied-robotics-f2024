@@ -46,6 +46,7 @@ CubicPolynomialPlanner::CubicPolynomialPlanner(ros::NodeHandle& nh) : nh_(nh){
 
 }
 
+
 bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
     if (req.z<=0) {
       res.success = false;
@@ -72,6 +73,7 @@ bool CubicPolynomialPlanner::move_callback(highlevel_msgs::MoveTo::Request  &req
       return true;
     }
 }
+
 
 bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
 
@@ -103,6 +105,7 @@ bool CubicPolynomialPlanner::orientation_callback(highlevel_msgs::MoveTo::Reques
       return true;
     }
 }
+
 
 void CubicPolynomialPlanner::pose_callback(const geometry_msgs::Pose::ConstPtr& initial_pose){
   // Store the position values in class attributes
@@ -140,6 +143,7 @@ void CubicPolynomialPlanner::publish_defaults(){
   twist_pub_.publish(twist);
 
 }
+
 
 void CubicPolynomialPlanner::update_pose(){
   current_time_ = ros::Time::now().toSec() - start_time_;

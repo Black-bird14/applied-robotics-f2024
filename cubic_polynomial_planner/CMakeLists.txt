@@ -16,7 +16,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   highlevel_msgs
   geometry_msgs
-	tf2
+  tf2
   #rotors_gazebo
 )
 find_package(Eigen3 REQUIRED)
@@ -57,6 +57,9 @@ include_directories(
 ## make the executable from src/keyboard_controller.cpp
 add_executable(pose_planner src/pose_planner.cpp)
 target_link_libraries(pose_planner ${catkin_LIBRARIES} )
+
+add_executable(pose_commander src/pose_commander.cpp)
+target_link_libraries(pose_commander ${catkin_LIBRARIES} )
 
 #############
 ## Install ##
