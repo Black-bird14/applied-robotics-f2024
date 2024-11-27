@@ -222,7 +222,6 @@ void KinematicController::computePseudoInverse() {
 
 
 void KinematicController::computeInverseKinematics() {
-  //TODO: GOTTA CHECK IF ROTATION COUNTS AND ACT ACCORDINGLY
   computePseudoInverse(); // compute the jacobian pseudo inverse
   VectorXd error_twist_lin = ee_ref_pose_.translation() - ee_fbk_pose_;
   //ROS_DEBUG_STREAM("Computed lin twist error");

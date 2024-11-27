@@ -22,7 +22,7 @@ public:
     CubicPolynomialPlanner(ros::NodeHandle& nh); //Constructor
     void publish_defaults();
     void update_pose();
-    void update_orientation();//TODO: ADD A FUNCTION FOR PUBLISHING DEFAULTS
+    void update_orientation();
     bool update_;
     bool update_ori_;
     bool stop_ori_;

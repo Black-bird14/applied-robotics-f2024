@@ -142,7 +142,6 @@ void CubicPolynomialPlanner::publish_defaults(){
 }
 
 void CubicPolynomialPlanner::update_pose(){
-  //TODO: FIX THIS
   current_time_ = ros::Time::now().toSec() - start_time_;
   // Check if the move is completed (i.e., time has reached the target time)
   if (current_time_ >= target_time_) {
