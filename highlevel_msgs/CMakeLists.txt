@@ -7,6 +7,7 @@ add_definitions(-Wall -Werror)
 
 ## Find catkin macros and libraries
 find_package(catkin REQUIRED
+		actionlib_msgs #for new action types
   COMPONENTS        
     genmsg
 )
@@ -18,12 +19,18 @@ add_service_files(
 		SetKD.srv
 )
 
-generate_messages(DEPENDENCIES )
+add_action_files(
+		DIRECTORY
+		action
+		FILES
+		PoseCommand.action
+)
+generate_messages(DEPENDENCIES actionlib_msgs)
 
 catkin_package(
   INCLUDE_DIRS    
   LIBRARIES 
-  CATKIN_DEPENDS    
+  CATKIN_DEPENDS actionlib_msgs
   DEPENDS
  
 )
