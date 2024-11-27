@@ -137,10 +137,18 @@ void KinematicController::jointState_callback(const sensor_msgs::JointState::Con
 
 void KinematicController::poseRef_callback(const geometry_msgs::Pose::ConstPtr& reference_pose){
     //read reference/target position
-    ROS_DEBUG_STREAM("Received reference positions x: " << reference_pose -> position.x << " y: " << reference_pose -> position.y << " z: " << reference_pose -> position.z);
-    ee_ref_pose_.translation() << reference_pose->position.x, reference_pose->position.y, reference_pose->position.z;
-    Eigen::Quaterniond orientation(reference_pose->orientation.x, reference_pose->orientation.y, reference_pose->orientation.z, reference_pose->orientation.w);
+    //ROS_DEBUG_STREAM("Received reference positions x: " << reference_pose -> position.x << " y: " << reference_pose -> position.y << " z: " << reference_pose -> position.z);
+    ee_ref_pose_.translation().x() = reference_pose->position.x;
+    ee_ref_pose_.translation().y() = reference_pose->position.y;
+    ee_ref_pose_.translation().z() = reference_pose->position.z;
+    Eigen::Quaterniond orientation;
+    orientation.x() = reference_pose->orientation.x;
+    orientation.y() = reference_pose->orientation.y;
+    orientation.z() = reference_pose->orientation.z;
+    orientation.w() = reference_pose->orientation.w;
+    orientation.normalize();
     ee_ref_pose_.rotation() = orientation.toRotationMatrix();
+    //ROS_DEBUG_STREAM("Received reference orientation x: " << orientation.x() << " y: " << orientation.y() << " z: " << orientation.z() << " w: " << orientation.w());
     computeInverseKinematics(); //compute the command joint angles using IK
 }
 
@@ -169,14 +177,15 @@ void KinematicController::computeForwardKinematics(){
 
   pinocchio::quaternion::assignQuaternion(ee_quaternion_ , ee_rotation_);
   ee_quaternion_.normalize();
-  pose_.position.x = ee_fbk_pose_(0);
-  pose_.position.y = ee_fbk_pose_(1);
-  pose_.position.z = ee_fbk_pose_(2);
+  pose_.position.x = ee_fbk_pose_.x();
+  pose_.position.y = ee_fbk_pose_.y();
+  pose_.position.z = ee_fbk_pose_.z();
 
-  pose_.orientation.x =  ee_quaternion_.x();
-  pose_.orientation.y = ee_quaternion_.y();
-  pose_.orientation.z = ee_quaternion_.z();
-  pose_.orientation.w = ee_quaternion_.w();
+  pose_.orientation.x =  ee_quaternion_.coeffs()(0);
+  pose_.orientation.y = ee_quaternion_.coeffs()(1);
+  pose_.orientation.z = ee_quaternion_.coeffs()(2);
+  pose_.orientation.w = ee_quaternion_.coeffs()(3);
+
 
   //Compute the twist
   computeXdot();
@@ -217,7 +226,7 @@ void KinematicController::computeInverseKinematics() {
   computePseudoInverse(); // compute the jacobian pseudo inverse
   VectorXd error_twist_lin = ee_ref_pose_.translation() - ee_fbk_pose_;
   //ROS_DEBUG_STREAM("Computed lin twist error");
-  Eigen::Matrix3d rot_err_ = ee_ref_pose_.rotation() * ee_pose_.rotation().transpose() ;
+  Eigen::Matrix3d rot_err_ = ee_ref_pose_.rotation() * ee_rotation_.transpose() ;
   Eigen::AngleAxisd angleAxis(rot_err_);
   double angle = angleAxis.angle();                 // Rotation angle in radians
   Eigen::Vector3d axis = angleAxis.axis();          // Rotation axis (unit vector)
@@ -228,15 +237,17 @@ void KinematicController::computeInverseKinematics() {
   //ROS_DEBUG_STREAM("Computed linear velocity");
   ee_vel_ref_.tail<3>() = k_att_ang * error_twist_ang;
   //ROS_DEBUG_STREAM("Computed angular velocity");
-  double norml = ee_vel_ref_.head<3>().norm();
+  double norml = error_twist_lin.norm();
   
   if (norml > lin_max_vel) {
-    ee_vel_ref_.head<3>() =  ee_vel_ref_.head<3>() * ( lin_max_vel/ norml);
+    error_twist_lin = error_twist_lin * ( lin_max_vel/ norml);
+    ee_vel_ref_.head<3>() =  error_twist_lin;
   }
 
-  double norma = ee_vel_ref_.tail<3>().norm();
+  double norma = error_twist_ang.norm();
   if (norma > ang_max_vel) {
-    ee_vel_ref_.tail<3>() =  ee_vel_ref_.tail<3>() * ( ang_max_vel/ norma);
+    error_twist_ang = error_twist_ang * ( ang_max_vel/ norma);
+    ee_vel_ref_.tail<3>() =  error_twist_ang;
   }
 
 
@@ -276,7 +287,7 @@ void KinematicController::computeInverseKinematics() {
         }
     }
   }
-  joint_pos_cmd_ = joint_angles_ + (joint_vel_cmd_ / loop_rate_); // compute the command joint positions
+  joint_pos_cmd_ = joint_angles_ + (joint_vel_cmd_ *(1.0/ loop_rate_)); // compute the command joint positions
   //ROS_INFO_STREAM("Final joint command positions: " << joint_pos_cmd_.transpose());
 
   cmd_positions_.data.resize(joint_pos_cmd_.size()); // Resize to fit the command positions
@@ -284,6 +295,7 @@ void KinematicController::computeInverseKinematics() {
         cmd_positions_.data[i] = joint_pos_cmd_[i]; // Fill the array with command positions
     }
   //ROS_INFO_STREAM("Publishing command positions: ");
+  //ROS_DEBUG_STREAM("Computed command positions[ "<<cmd_positions_.data[0]<< ", "<<cmd_positions_.data[1]<<", "<<cmd_positions_.data[2]<<" ," <<cmd_positions_.data[3]<<", "<<cmd_positions_.data[4]<<" ,"<<cmd_positions_.data[5]<<" ," <<cmd_positions_.data[6]<<" ]");
   cmdPos_pub_.publish(cmd_positions_);
 }
 
@@ -306,7 +318,7 @@ int main(int argc, char **argv)
     // Create an object of the MyRosNode class
     KinematicController controller(nh);
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
       ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
 	controller.run();
