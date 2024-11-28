@@ -7,7 +7,7 @@ add_definitions(-Wall -Werror)
 
 ## Find catkin macros and libraries
 find_package(catkin REQUIRED
-		actionlib_msgs #for new action types
+		actionlib #for new action types
   COMPONENTS        
     genmsg
 )
@@ -25,12 +25,12 @@ add_action_files(
 		FILES
 		PoseCommand.action
 )
-generate_messages(DEPENDENCIES actionlib_msgs)
+generate_messages(DEPENDENCIES actionlib)
 
 catkin_package(
   INCLUDE_DIRS    
   LIBRARIES 
-  CATKIN_DEPENDS actionlib_msgs
+  CATKIN_DEPENDS actionlib
   DEPENDS
  
 )

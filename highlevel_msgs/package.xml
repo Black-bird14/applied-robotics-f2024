@@ -12,5 +12,5 @@
 
   <buildtool_depend>catkin</buildtool_depend>
   <build_depend>genmsg</build_depend> 
-  <depend>actionlib_msgs</depend>
+  <depend>actionlib</depend>
 </package>
