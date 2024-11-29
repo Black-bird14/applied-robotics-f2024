@@ -1,28 +1,37 @@
 <?xml version="1.0"?>
+
 <package format="2">
+
   <name>highlevel_controller</name>
+
   <version>0.0.0</version>
+
   <description>The highlevel_controller package</description>
 
   <maintainer email="lex@todo.todo">lex</maintainer>
 
   <license>TODO</license>
 
-  <buildtool_depend>catkin</buildtool_depend>
-  <build_depend>roscpp</build_depend>
-  <build_depend>kinematic_controller</build_depend>
-  <build_depend>cubic_polynomial_planner</build_depend>
-  <build_depend>potential_field_planner</build_depend>
-  <build_export_depend>roscpp</build_export_depend>
-  <build_export_depend>kinematic_controller</build_export_depend>
-  <build_export_depend>cubic_polynomial_planner</build_export_depend>
-  <build_export_depend>potential_field_planner</build_export_depend>
-  <exec_depend>roscpp</exec_depend>
-  <exec_depend>kinematic_controller</exec_depend>
-  <exec_depend>cubic_polynomial_planner</exec_depend>
-  <exec_depend>potential_field_planner</exec_depend>
+  <buildtool_depend> catkin </buildtool_depend>
 
-  <export>
+  <build_depend> roscpp </build_depend>
+  <build_depend> kinematic_controller </build_depend>
+  <build_depend> cubic_polynomial_planner </build_depend>
+  <build_depend> potential_field_planner </build_depend>
+  <build_export_depend> roscpp </build_export_depend>
+  <build_depend> highlevel_msgs </build_depend>
 
-  </export>
+  <build_export_depend> kinematic_controller </build_export_depend>
+  <build_export_depend> cubic_polynomial_planner </build_export_depend>
+  <build_export_depend> potential_field_planner </build_export_depend>
+  <build_export_depend> highlevel_msgs </build_export_depend>
+
+  <exec_depend> roscpp </exec_depend>
+  <exec_depend> kinematic_controller </exec_depend>
+  <exec_depend> cubic_polynomial_planner </exec_depend>
+  <exec_depend> potential_field_planner </exec_depend>
+  <exec_depend> highlevel_msgs </exec_depend>
+
+  <depend> actionlib </depend>
+
 </package>

@@ -12,7 +12,7 @@ add_definitions(-Wall -Werror)
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
-find_package(catkin REQUIRED COMPONENTS
+find_package(catkin REQUIRED actionlib COMPONENTS
   roscpp
   highlevel_msgs
   geometry_msgs
@@ -37,6 +37,7 @@ catkin_package(
     roscpp
     highlevel_msgs
 	geometry_msgs
+	actionlib
 	#rotors_gazebo
 	tf2
   DEPENDS 
@@ -58,7 +59,7 @@ include_directories(
 add_executable(pose_planner src/pose_planner.cpp)
 target_link_libraries(pose_planner ${catkin_LIBRARIES} )
 
-add_executable(pose_commander src/pose_commander.cpp)
+add_executable(pose_commander src/commander_server.cpp)
 target_link_libraries(pose_commander ${catkin_LIBRARIES} )
 
 #############

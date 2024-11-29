@@ -1,6 +1,12 @@
-#include "cubic_polynomial_planner/pose_commander.hpp"
+#include "cubic_polynomial_planner/commander_server.hpp"
 
-CommanderServer::CommanderServer(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_(nh), rate_(loop_rate), action_server_ (nh_, "gen3/action_planner/pose", boost::bind(&CommanderServer::feedback_callback, this, _1 ), false){
+CommanderServer::CommanderServer(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_(nh), rate_(loop_rate),
+                                                    action_server_ (nh_, "gen3/action_planner/pose", boost::bind(&CommanderServer::feedback_callback, this, _1 ), false){
+    if (!readParameters()) {
+      ROS_ERROR("Failed to read parameters. Shutting down node.");
+      ros::shutdown();  // Optionally shut down the node if parameter loading fails
+      return;
+    }
     stop_ = false;
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
@@ -10,30 +16,9 @@ CommanderServer::CommanderServer(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>(pose_topic, 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>(twist_topic, 2);
     subscriber_ = nh_.subscribe(sub_topic, 2, &CommanderServer::pose_callback, this);
-    //A4--STEP IV
-	geometry_msgs::Pose pose;
-	pose.position.x = default_transl_[0];
-	pose.position.y = default_transl_[1];
-	pose.position.z = default_transl_[2];
-    //target_pos_(0) = default_transl_[0];
-    //target_pos_(1) = default_transl_[1];
-    //target_pos_(2) = default_transl_[2];
-    tf2::Quaternion q;
-    q.setRPY(default_angular_[0], default_angular_[1], default_angular_[2]);
-	pose.orientation = tf2::toMsg(q);
 
-	geometry_msgs::Twist twist;
-	twist.linear.x = 0.0;
-	twist.linear.y = 0.0;
-	twist.linear.z = 0.0;
-	twist.angular.x = 0.0;
-	twist.angular.y = 0.0;
-	twist.angular.z = 0.0;
-
-	pose_pub_.publish(pose);
-	twist_pub_.publish(twist);
-    ROS_INFO_STREAM(" Pose Commander Node initialised.");
-    ROS_INFO("[Server] Action server is ready") ;
+    ROS_INFO_STREAM(" CommanderServer Node initialised.");
+    ROS_INFO("[Server] Action server is ready");
     action_server_.start();
 }
 
@@ -43,7 +28,7 @@ CommanderServer::~CommanderServer() {
 
 
 bool CommanderServer::readParameters() {
-    ROS_INFO_STREAM("Reading parameters from PoseCommander.");
+    ROS_INFO_STREAM("Reading parameters from CommanderServer.");
 
     if (!nh_.getParam("topic_names/fbk_hand_pose", sub_topic)) {
         ROS_ERROR("Failed to get 'topic_names/fbk_hand_pose' parameter");
@@ -91,6 +76,70 @@ void CommanderServer::pose_callback(const geometry_msgs::Pose::ConstPtr& initial
 }
 
 
+void CommanderServer::update(){
+  current_time_ = ros::Time::now().toSec() - start_time_;
+  // Check if the move is completed (i.e., time has reached the target time)
+  if (current_time_ >= target_time_) {
+    current_time_ = target_time_;  // Clamp to target time
+    stop_ = true;
+    target_time_ = 0.0;
+    return;
+	}
+  // do the computation and publication
+  // pose(t) = initial pose + s(t)*( target pose−initial pose)
+  //x(t) = x_start + s(t)(x_final - x_start)
+  //s(t)= 3/T^2 * t^2 - 2/T^3 t^3
+  double time_deriv;
+  double time_step;
+  Eigen::Vector3d linear_velocity;
+  geometry_msgs::Twist twist;
+  geometry_msgs::Pose pose;
+
+  time_step = ((3 * pow(current_time_, 2))/pow(target_time_, 2)) - ((2 * pow(current_time_, 3))/pow(target_time_, 3));
+
+  current_pos_= fixed_init_pos_ + (time_step * (target_pos_ - fixed_init_pos_));
+
+  //twist
+  // v(t) = s dot(t) * (p_final-p_start)
+  // s dot(t) = 6t/T^2 - 6t^2/T^3
+  time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
+  linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
+
+  //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+  //ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
+
+  twist.linear.x = linear_velocity(0);
+  twist.linear.y = linear_velocity(1);
+  twist.linear.z = linear_velocity(2);
+  twist.angular.x = 0.0;
+  twist.angular.y = 0.0;
+  twist.angular.z = 0.0;
+
+  pose.position.x = current_pos_(0);
+  pose.position.y = current_pos_(1);
+  pose.position.z = current_pos_(2);
+
+  qs_ = init_quat_.slerp(target_quat_, time_step);
+  pose.orientation = tf2::toMsg(qs_);
+
+  twist_pub_.publish(twist);
+  pose_pub_.publish(pose);
+   /* ROS_DEBUG_STREAM("Publishing Pose: ["
+                    << pose.position.x << ", "
+                    << pose.position.y << ", "
+                    << pose.position.z << "]");
+    ROS_DEBUG_STREAM("Publishing Twist: ["
+                      << twist.linear.x << ", "
+                      << twist.linear.y << ", "
+                      << twist.linear.z << ", "
+                      << twist.angular.x << ", "
+                      << twist.angular.y << ", "
+                      << twist.angular.z << "]");
+
+*/
+}
+
 
 void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalConstPtr& goal) {
 
@@ -112,11 +161,9 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
     fixed_init_pos_(1) = init_pos_(1);
     fixed_init_pos_(2) = init_pos_(2);
     //TODO: DOUBLE CHECK WHETHER CURRENT_POS INIT CORRECT HERE
-    current_pos_(0) = fixed_init_pos_(0);
-    current_pos_(1) = fixed_init_pos_(1);
-    current_pos_(2) = fixed_init_pos_(2);
 
-	action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - current_pos_(0), 2) + pow(target_pos_(1) - current_pos_(1), 2) + pow(target_pos_(2) - current_pos_(2), 2));
+
+	action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - fixed_init_pos_(0), 2) + pow(target_pos_(1) - fixed_init_pos_(1), 2) + pow(target_pos_(2) - fixed_init_pos_(2), 2));
     action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
     action_feedback_.distance_orientation = target_quat_.angleShortestPath(init_quat_);
 
@@ -126,8 +173,12 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
 
 		ROS_DEBUG_STREAM("[Server] feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
                                                                           << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
+        update();
+        action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - current_pos_(0), 2) + pow(target_pos_(1) - current_pos_(1), 2) + pow(target_pos_(2) - current_pos_(2), 2));
+    	action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
+    	action_feedback_.distance_orientation = target_quat_.angleShortestPath(init_quat_);
 
-		rate_.sleep() ;
+		//rate_.sleep() ;
 	}
 
 	action_server_.setSucceeded() ;
@@ -140,7 +191,7 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
 int main(int argc, char **argv)
 {
 	// Initialize ROS with node name "my_node"
-	ros::init(argc, argv, "pose_commander");
+	ros::init(argc, argv, "commander_server");
 	ros::NodeHandle nh;
 
 	int loop_rate;
