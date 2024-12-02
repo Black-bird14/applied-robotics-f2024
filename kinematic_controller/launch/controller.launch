@@ -1,7 +1,8 @@
 <launch>
         <rosparam file="$(find kortex_gazebo)/config/gen3_kinematics.yaml" command="load"/>
         <!-- Include pose_planner.launch -->
-        <include file="$(find cubic_polynomial_planner)/launch/pose_planner.launch"/>
+        <!--<include file="$(find cubic_polynomial_planner)/launch/pose_planner.launch"/>-->
+        <include file="$(find cubic_polynomial_planner)/launch/commander_server.launch"/>
         <!-- Include joint_planner.launch-->
         <include file="$(find potential_field_planner)/launch/joint_planner.launch"/>
         <node name="inverse_kinematic_controller"  pkg="kinematic_controller" type="inverse_kinematic_controller" output="screen"/>

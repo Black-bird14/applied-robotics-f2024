@@ -17,6 +17,7 @@ class CommanderClient{
     CommanderClient(ros::NodeHandle& nh, ros::Rate loop_rate);
     ~CommanderClient();
     ros::Rate& getRate();
+    void request();
 
 protected:
 
@@ -26,7 +27,6 @@ protected:
 
   private:
     bool readParameters();
-    void request();
 
     actionlib::SimpleActionClient<highlevel_msgs::PoseCommandAction> action_client_;
     highlevel_msgs::PoseCommandGoal action_goal_;

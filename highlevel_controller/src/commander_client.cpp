@@ -3,14 +3,22 @@
 CommanderClient::CommanderClient(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_(nh), rate_(loop_rate),
                                                             action_client_("gen3/action_planner/pose", true) {
 
+
+	if (!nh_.getParam("action_list/number_of_targets", NUM_TARGETS_)) {
+        ROS_ERROR("Failed to get 'action_list/number_of_targets' parameter");
+        ros::shutdown();
+        return;
+    }
+
+    target_translation_.resize(NUM_TARGETS_, 3);
+    target_orientation_.resize(NUM_TARGETS_, 3);
+    target_duration_.resize(NUM_TARGETS_, 1);
+
     if (!readParameters()) {
       ROS_ERROR("Failed to read parameters. Shutting down node.");
       ros::shutdown();  // Optionally shut down the node if parameter loading fails
       return;
     }
-    target_translation_.resize(NUM_TARGETS_, 3);
-    target_orientation_.resize(NUM_TARGETS_, 3);
-    target_duration_.resize(NUM_TARGETS_, 1);
 
     ROS_INFO_STREAM(" CommanderClient Node initialised.");
 }
@@ -24,16 +32,10 @@ CommanderClient::~CommanderClient() {
 bool CommanderClient::readParameters() {
     ROS_INFO_STREAM("Reading parameters from CommanderClient.");
 
-    if (!nh_.getParam("action_list/number_of_targets", NUM_TARGETS_)) {
-        ROS_ERROR("Failed to get 'action_list/number_of_targets' parameter");
-        return false;
-    }
-
-
     for ( int i = 0 ; i < NUM_TARGETS_ ; i++ ) {
-      string transl = "/action_list/action_" + std::to_string(i) + "/translation";
-      string orient = "/action_list/action_" + std::to_string(i) + "/orientation";
-      string dur = "/action_list/action_" + std::to_string(i) + "/duration";
+      string transl = "/action_list/action_" + to_string(i) + "/translation";
+      string orient = "/action_list/action_" + to_string(i) + "/orientation";
+      string dur = "/action_list/action_" + to_string(i) + "/duration";
       vector<double> translation;
       vector<double> orientation;
       int duration;
@@ -50,7 +52,7 @@ bool CommanderClient::readParameters() {
           return false;
       }
 
-      if (nh_.getParam(transl, orientation)) {
+      if (nh_.getParam(orient, orientation)) {
         if (orientation.size() == 3) {
           target_orientation_(i, 0) = orientation[0];
           target_orientation_(i, 1) = orientation[1];
@@ -90,11 +92,11 @@ void CommanderClient::request() {
         action_goal_.y = target_translation_(i, 1);
         action_goal_.z = target_translation_(i, 2);
 
-        action_goal_.roll = target_translation_(i, 0);
-        action_goal_.pitch = target_translation_(i, 1);
-        action_goal_.yaw = target_translation_(i, 2);
+        action_goal_.roll = target_orientation_(i, 0);
+        action_goal_.pitch = target_orientation_(i, 1);
+        action_goal_.yaw = target_orientation_(i, 2);
 
-        action_goal_.T = target_translation_(i, 0);
+        action_goal_.T = target_duration_(i, 0);
         // wait for the server
         action_client_.waitForServer();
 
@@ -127,7 +129,7 @@ void CommanderClient::activeCallback() {
 
 
 void CommanderClient::feedbackCallback(const highlevel_msgs::PoseCommandFeedbackConstPtr& feedback) {
-    ROS_DEBUG_STREAM("[Client] Feedback:{ transl.dist: " << feedback->distance_translation <<", dist.ori: "
+    ROS_INFO_STREAM("[Client] Feedback:{ transl.dist: " << feedback->distance_translation <<", dist.ori: "
         << feedback->distance_orientation << ", t.elapsed: " << feedback->time_elapsed << " secs }");
 }
 
@@ -145,13 +147,15 @@ int main(int argc, char **argv)
 
     CommanderClient client_node(nh, loop_rate);
 
-    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+    if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
         ros::console::notifyLoggerLevelsChanged() ;}
     // Main loop for the node
     while (ros::ok())
     {
         ros::spinOnce();         // Call callback if any message received
-        client_node.getRate().sleep();    // Sleep for the remaining time
+		client_node.request();
+		client_node.getRate().sleep();
+
     }
 
     return 0;

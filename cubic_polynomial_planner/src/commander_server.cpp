@@ -71,6 +71,10 @@ void CommanderServer::pose_callback(const geometry_msgs::Pose::ConstPtr& initial
   init_pos_(2) = initial_pose -> position.z;
   tf2::fromMsg(initial_pose -> orientation, orient_quat_) ;
   orient_quat_.normalize();
+  ROS_DEBUG_STREAM("Received Pose: x = " << init_pos_(0)
+                                     << ", y = " << init_pos_(1)
+                                     << ", z = " << init_pos_(2));
+
   //ROS_DEBUG_STREAM("Current Orientation (quaternion): [" << orient_quat_.x() << ", "
                      // << orient_quat_.y() << ", " << orient_quat_.z() << ", " << orient_quat_.w() << "]");
 }
@@ -160,8 +164,6 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
     fixed_init_pos_(0) = init_pos_(0);
     fixed_init_pos_(1) = init_pos_(1);
     fixed_init_pos_(2) = init_pos_(2);
-    //TODO: DOUBLE CHECK WHETHER CURRENT_POS INIT CORRECT HERE
-
 
 	action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - fixed_init_pos_(0), 2) + pow(target_pos_(1) - fixed_init_pos_(1), 2) + pow(target_pos_(2) - fixed_init_pos_(2), 2));
     action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
@@ -171,14 +173,15 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
 		// publish the feedback. the client will be able to read it
 		action_server_.publishFeedback(action_feedback_) ;
 
-		ROS_DEBUG_STREAM("[Server] feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
+		ROS_INFO_STREAM("[Server] Feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
                                                                           << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
         update();
         action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - current_pos_(0), 2) + pow(target_pos_(1) - current_pos_(1), 2) + pow(target_pos_(2) - current_pos_(2), 2));
     	action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
     	action_feedback_.distance_orientation = target_quat_.angleShortestPath(init_quat_);
 
-		//rate_.sleep() ;
+		ros::spinOnce();  // Allow other callbacks to run
+    	rate_.sleep();
 	}
 
 	action_server_.setSucceeded() ;
@@ -199,7 +202,7 @@ int main(int argc, char **argv)
 
 	CommanderServer server_node(nh, loop_rate);
 
-	if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+	if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
 		ros::console::notifyLoggerLevelsChanged() ;}
 	// Main loop for the node
 	while (ros::ok())

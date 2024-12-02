@@ -59,8 +59,8 @@ include_directories(
 add_executable(pose_planner src/pose_planner.cpp)
 target_link_libraries(pose_planner ${catkin_LIBRARIES} )
 
-add_executable(pose_commander src/commander_server.cpp)
-target_link_libraries(pose_commander ${catkin_LIBRARIES} )
+add_executable(commander_server src/commander_server.cpp)
+target_link_libraries(commander_server ${catkin_LIBRARIES} )
 
 #############
 ## Install ##
