@@ -13,13 +13,16 @@ CommanderClient::CommanderClient(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_
     target_translation_.resize(NUM_TARGETS_, 3);
     target_orientation_.resize(NUM_TARGETS_, 3);
     target_duration_.resize(NUM_TARGETS_, 1);
+    tmp_transl.resize(3);
 
     if (!readParameters()) {
       ROS_ERROR("Failed to read parameters. Shutting down node.");
       ros::shutdown();  // Optionally shut down the node if parameter loading fails
       return;
     }
-
+    testing_ = false;
+    received_ = false;
+	serviceServer_ = nh_.advertiseService("commander_client/move_to", &CommanderClient::test_poses, this);
     ROS_INFO_STREAM(" CommanderClient Node initialised.");
 }
 
@@ -77,13 +80,62 @@ bool CommanderClient::readParameters() {
 }
 
 
+bool CommanderClient::test_poses(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res){
+    if (req.z<=0) {
+      res.success = false;
+      ROS_INFO_STREAM("Cannot move to zero, drone will crash :/");
+      return false;
+    }
+    else{
+      received_ = true;
+      tmp_transl(0) = req.x;
+      tmp_transl(1) = req.y;
+      tmp_transl(2) = req.z;
+      tmp_duration = req.T;
+      roll = 0.0;
+      pitch = 0.0;
+      yaw = 0.0;
+      ROS_INFO("Success.");
+      res.success = true;
+      //ROS_INFO_STREAM("target pos: "<<target_pos_);
+      return true;
+    }
+}
+
+
 ros::Rate& CommanderClient::getRate() { return rate_; }
 
+void CommanderClient::test_request() {
+  if (testing_) {
+   ROS_INFO("Testing requests...");
+  	action_goal_.x = tmp_transl(0);
+    action_goal_.y = tmp_transl(1);
+    action_goal_.z = tmp_transl(2);
+    action_goal_.T = tmp_duration;
+    action_goal_.roll = roll;
+    action_goal_.pitch = pitch;
+    action_goal_.yaw = yaw;
+    action_client_.waitForServer();
+
+    action_client_.sendGoal(action_goal_,
+                boost::bind(&CommanderClient::doneCallback, this, _1, _2),
+                boost::bind(&CommanderClient::activeCallback, this),
+                boost::bind(&CommanderClient::feedbackCallback, this, _1) ) ;
+
+    ROS_INFO_STREAM("[Client] Sent action goal. Waiting for the results...") ;
+    action_client_.waitForResult( ros::Duration(30.0) );
+
+    if (action_client_.getState() == actionlib::SimpleClientGoalState::SUCCEEDED ) {
+        ROS_INFO_STREAM("[Client] Mission accomplished :) ") ;
+    }
+  }
+    ROS_INFO_STREAM("[Client] Done, shutting down") ;
+    //ros::shutdown();
+}
 
 void CommanderClient::request() {
 
-    ROS_INFO_STREAM("[Client] Action client is ready. Waiting for the server...") ;
-
+    ROS_INFO_STREAM("[Client] Action client is ready. Waiting for the server...");
 
     for ( int i = 0 ; i < NUM_TARGETS_ ; i++ ) {
 
@@ -112,7 +164,6 @@ void CommanderClient::request() {
             ROS_INFO_STREAM("[Client] Mission accomplished :) ") ;
         }
     }
-
 
     ROS_INFO_STREAM("[Client] Done, shutting down") ;
     ros::shutdown();
@@ -153,7 +204,14 @@ int main(int argc, char **argv)
     while (ros::ok())
     {
         ros::spinOnce();         // Call callback if any message received
-		client_node.request();
+        if(!client_node.testing_){
+			client_node.request();
+        }
+        else{
+          if(client_node.received_){
+           client_node.test_request();
+          }
+        }
 		client_node.getRate().sleep();
 
     }

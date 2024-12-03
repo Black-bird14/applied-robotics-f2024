@@ -178,8 +178,8 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
 		// publish the feedback. the client will be able to read it
 		action_server_.publishFeedback(action_feedback_) ;
 
-		ROS_INFO_STREAM("[Server] Feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
-                                                                          << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
+		//ROS_INFO_STREAM("[Server] Feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
+         //                                                                 << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
         update();
 
         action_feedback_.distance_translation = (target_pos_ - init_pos_).norm();
