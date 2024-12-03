@@ -85,8 +85,8 @@ void CommanderServer::update(){
   // Check if the move is completed (i.e., time has reached the target time)
   if (current_time_ >= target_time_) {
     current_time_ = target_time_;  // Clamp to target time
-    stop_ = true;
-    target_time_ = 0.0;
+    //stop_ = true;
+    //target_time_ = 0.0;
     return;
 	}
   // do the computation and publication
@@ -165,10 +165,10 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
     fixed_init_pos_(1) = init_pos_(1);
     fixed_init_pos_(2) = init_pos_(2);
 
-	action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - fixed_init_pos_(0), 2) + pow(target_pos_(1) - fixed_init_pos_(1), 2) + pow(target_pos_(2) - fixed_init_pos_(2), 2));
+	action_feedback_.distance_translation = (target_pos_ - fixed_init_pos_).norm();
     action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
     action_feedback_.distance_orientation = target_quat_.angleShortestPath(init_quat_);
-
+	ROS_INFO_STREAM("----------------------------------------------------------");
 	while (action_feedback_.distance_translation > 0.001 ) {
 		// publish the feedback. the client will be able to read it
 		action_server_.publishFeedback(action_feedback_) ;
@@ -176,11 +176,9 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
 		ROS_INFO_STREAM("[Server] Feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
                                                                           << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
         update();
-        action_feedback_.distance_translation = sqrt(pow(target_pos_(0) - current_pos_(0), 2) + pow(target_pos_(1) - current_pos_(1), 2) + pow(target_pos_(2) - current_pos_(2), 2));
+        action_feedback_.distance_translation = (target_pos_ - current_pos_).norm();
     	action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
-    	action_feedback_.distance_orientation = target_quat_.angleShortestPath(init_quat_);
-
-		ros::spinOnce();  // Allow other callbacks to run
+    	action_feedback_.distance_orientation = target_quat_.angleShortestPath(qs_);
     	rate_.sleep();
 	}
 

@@ -129,8 +129,8 @@ void CommanderClient::activeCallback() {
 
 
 void CommanderClient::feedbackCallback(const highlevel_msgs::PoseCommandFeedbackConstPtr& feedback) {
-    ROS_INFO_STREAM("[Client] Feedback:{ transl.dist: " << feedback->distance_translation <<", dist.ori: "
-        << feedback->distance_orientation << ", t.elapsed: " << feedback->time_elapsed << " secs }");
+    //ROS_INFO_STREAM("[Client] Feedback:{ transl.dist: " << feedback->distance_translation <<", dist.ori: "
+    //    << feedback->distance_orientation << ", t.elapsed: " << feedback->time_elapsed << " secs }");
 }
 
 
