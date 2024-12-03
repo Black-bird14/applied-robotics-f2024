@@ -107,7 +107,7 @@ ros::Rate& CommanderClient::getRate() { return rate_; }
 
 void CommanderClient::test_request() {
   if (testing_) {
-   ROS_INFO("Testing requests...");
+   	ROS_INFO("Testing requests...");
   	action_goal_.x = tmp_transl(0);
     action_goal_.y = tmp_transl(1);
     action_goal_.z = tmp_transl(2);
