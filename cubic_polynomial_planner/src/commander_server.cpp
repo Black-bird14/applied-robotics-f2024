@@ -140,6 +140,11 @@ void CommanderServer::update(){
                       << twist.angular.x << ", "
                       << twist.angular.y << ", "
                       << twist.angular.z << "]");
+action_3:
+    action_type: pose
+    translation: [ 0.2, 0.3, 0.2 ]
+    orientation: [ 1.54, 0.0, 0.0 ]
+    duration: 5.0
 
 */
 }
@@ -169,16 +174,17 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
     action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
     action_feedback_.distance_orientation = target_quat_.angleShortestPath(init_quat_);
 	ROS_INFO_STREAM("----------------------------------------------------------");
-	while (action_feedback_.distance_translation > 0.001 ) {
+	while (action_feedback_.time_elapsed <= target_time_) {
 		// publish the feedback. the client will be able to read it
 		action_server_.publishFeedback(action_feedback_) ;
 
 		ROS_INFO_STREAM("[Server] Feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
                                                                           << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
         update();
-        action_feedback_.distance_translation = (target_pos_ - current_pos_).norm();
+
+        action_feedback_.distance_translation = (target_pos_ - init_pos_).norm();
     	action_feedback_.time_elapsed = ros::Time::now().toSec() - start_time_;
-    	action_feedback_.distance_orientation = target_quat_.angleShortestPath(qs_);
+    	action_feedback_.distance_orientation = target_quat_.angleShortestPath(orient_quat_);
     	rate_.sleep();
 	}
 

@@ -1,6 +1,4 @@
 <launch>
         <node name="commander_server"  pkg="cubic_polynomial_planner" type="commander_server" output="screen"/>
-        <arg name="paused" value="false"/>
-        <arg name="use_sim_time" value="true"/>
 
 </launch>
