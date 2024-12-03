@@ -11,8 +11,6 @@ CommanderServer::CommanderServer(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_
     init_pos_ = Eigen::Vector3d::Zero();
     current_pos_ = Eigen::Vector3d::Zero();
     orient_quat_.setValue(0.0, 0.0, 0.0, 1.0);
-    //transl_service_ = nh_.advertiseService("pose_planner/move_to", &CommanderServer::move_callback, this);
-    //ori_service_ = nh_.advertiseService("pose_planner/move_ori", &CommanderServer::orientation_callback, this);
     pose_pub_ = nh_.advertise<geometry_msgs::Pose>(pose_topic, 2);
     twist_pub_ = nh_.advertise<geometry_msgs::Twist>(twist_topic, 2);
     subscriber_ = nh_.subscribe(sub_topic, 2, &CommanderServer::pose_callback, this);
@@ -109,9 +107,9 @@ void CommanderServer::update(){
   time_deriv = ((6 * current_time_)/pow(target_time_, 2)) - ((6 * pow(current_time_, 2))/pow(target_time_, 3));
   linear_velocity = time_deriv * (target_pos_ - fixed_init_pos_);
 
-  //ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
-  //ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
-  //ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
+  ROS_DEBUG_STREAM("Current time: " << current_time_ << ", Time step: " << time_step);
+  ROS_DEBUG_STREAM("Current Position: [" << current_pos_(0) << ", " << current_pos_(1) << ", " << current_pos_(2) << "]");
+  ROS_DEBUG_STREAM("Velocity: [" << linear_velocity(0) << ", " << linear_velocity(1) << ", " << linear_velocity(2) << "]");
 
   twist.linear.x = linear_velocity(0);
   twist.linear.y = linear_velocity(1);
@@ -129,30 +127,12 @@ void CommanderServer::update(){
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
-   /* ROS_DEBUG_STREAM("Publishing Pose: ["
-                    << pose.position.x << ", "
-                    << pose.position.y << ", "
-                    << pose.position.z << "]");
-    ROS_DEBUG_STREAM("Publishing Twist: ["
-                      << twist.linear.x << ", "
-                      << twist.linear.y << ", "
-                      << twist.linear.z << ", "
-                      << twist.angular.x << ", "
-                      << twist.angular.y << ", "
-                      << twist.angular.z << "]");
-action_3:
-    action_type: pose
-    translation: [ 0.2, 0.3, 0.2 ]
-    orientation: [ 1.54, 0.0, 0.0 ]
-    duration: 5.0
-
-*/
 }
 
 
 void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalConstPtr& goal) {
 
-	ROS_INFO_STREAM("[Server] goal: x = " << goal->x << ", y = " << goal->y << ", z = " << goal->z << ", roll = " << goal->roll
+	ROS_INFO_STREAM("[Server] Received Goal: x = " << goal->x << ", y = " << goal->y << ", z = " << goal->z << ", roll = " << goal->roll
                                         << ", pitch = " << goal->pitch << ", yaw = " << goal->yaw << ", T = " << goal->T);
     start_time_ = ros::Time::now().toSec();
     target_pos_(0) = goal -> x;
@@ -176,10 +156,8 @@ void CommanderServer::feedback_callback(const highlevel_msgs::PoseCommandGoalCon
 	ROS_INFO_STREAM("----------------------------------------------------------");
 	while (action_feedback_.time_elapsed <= target_time_) {
 		// publish the feedback. the client will be able to read it
-		action_server_.publishFeedback(action_feedback_) ;
+		action_server_.publishFeedback(action_feedback_);
 
-		//ROS_INFO_STREAM("[Server] Feedback: {translation dist = " << action_feedback_.distance_translation <<", orientation dist = "<<action_feedback_.distance_orientation
-         //                                                                 << ", time elapsed = " << action_feedback_.time_elapsed << "seconds}" );
         update();
 
         action_feedback_.distance_translation = (target_pos_ - init_pos_).norm();
@@ -211,8 +189,8 @@ int main(int argc, char **argv)
 	// Main loop for the node
 	while (ros::ok())
 	{
-		ros::spinOnce();         // Call callback if any message received
-		server_node.getRate().sleep();             // Sleep for the remaining time
+		ros::spinOnce();
+		server_node.getRate().sleep();
 	}
 
 	return 0;

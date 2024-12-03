@@ -200,19 +200,7 @@ void CubicPolynomialPlanner::update_pose(){
 
   twist_pub_.publish(twist);
   pose_pub_.publish(pose);
-   /* ROS_DEBUG_STREAM("Publishing Pose: ["
-                    << pose.position.x << ", "
-                    << pose.position.y << ", "
-                    << pose.position.z << "]");
-    ROS_DEBUG_STREAM("Publishing Twist: ["
-                      << twist.linear.x << ", "
-                      << twist.linear.y << ", "
-                      << twist.linear.z << ", "
-                      << twist.angular.x << ", "
-                      << twist.angular.y << ", "
-                      << twist.angular.z << "]");
 
-*/
 }
 
 void CubicPolynomialPlanner::update_orientation(){
@@ -235,7 +223,6 @@ void CubicPolynomialPlanner::update_orientation(){
 
   current_pos_= fixed_init_pos_;//KEEP POSE THE SAME
 
-  //angle_ = target_quat_.angleShortestPath(init_quat_);
   qs_ = init_quat_.slerp(target_quat_, s);
 
 
