@@ -7,6 +7,7 @@ find_package(catkin REQUIRED actionlib COMPONENTS
   cubic_polynomial_planner
   potential_field_planner
   highlevel_msgs
+  control_msgs
 )
 find_package(Eigen3 REQUIRED)
 
@@ -18,6 +19,7 @@ catkin_package(
         roscpp
         actionlib
         highlevel_msgs
+        control_msgs
         kinematic_controller
         cubic_polynomial_planner
         potential_field_planner

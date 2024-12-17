@@ -20,17 +20,20 @@
   <build_depend> potential_field_planner </build_depend>
   <build_export_depend> roscpp </build_export_depend>
   <build_depend> highlevel_msgs </build_depend>
+  <build_depend> control_msgs </build_depend>
 
   <build_export_depend> kinematic_controller </build_export_depend>
   <build_export_depend> cubic_polynomial_planner </build_export_depend>
   <build_export_depend> potential_field_planner </build_export_depend>
   <build_export_depend> highlevel_msgs </build_export_depend>
+  <build_export_depend> control_msgs </build_export_depend>
 
   <exec_depend> roscpp </exec_depend>
   <exec_depend> kinematic_controller </exec_depend>
   <exec_depend> cubic_polynomial_planner </exec_depend>
   <exec_depend> potential_field_planner </exec_depend>
   <exec_depend> highlevel_msgs </exec_depend>
+  <exec_depend> control_msgs </exec_depend>
 
   <depend> actionlib </depend>
 

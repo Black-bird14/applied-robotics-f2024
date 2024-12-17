@@ -1,0 +1,7 @@
+<launch>
+        <!-- Include controller.launch-->
+        <rosparam file="$(find highlevel_controller)/config/final_test.yaml" command="load"/>
+        <include file="$(find kinematic_controller)/launch/controller.launch"/>
+        <node name="commander_client"  pkg="highlevel_controller" type="commander_client" output="screen"/>
+
+</launch>

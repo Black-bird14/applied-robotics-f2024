@@ -69,9 +69,9 @@ void CommanderServer::pose_callback(const geometry_msgs::Pose::ConstPtr& initial
   init_pos_(2) = initial_pose -> position.z;
   tf2::fromMsg(initial_pose -> orientation, orient_quat_) ;
   orient_quat_.normalize();
-  ROS_DEBUG_STREAM("Received Pose: x = " << init_pos_(0)
+  /*ROS_DEBUG_STREAM("Received Pose: x = " << init_pos_(0)
                                      << ", y = " << init_pos_(1)
-                                     << ", z = " << init_pos_(2));
+                                     << ", z = " << init_pos_(2));*/
 
   //ROS_DEBUG_STREAM("Current Orientation (quaternion): [" << orient_quat_.x() << ", "
                      // << orient_quat_.y() << ", " << orient_quat_.z() << ", " << orient_quat_.w() << "]");
@@ -184,7 +184,7 @@ int main(int argc, char **argv)
 
 	CommanderServer server_node(nh, loop_rate);
 
-	if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
+	if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
 		ros::console::notifyLoggerLevelsChanged() ;}
 	// Main loop for the node
 	while (ros::ok())

@@ -6,6 +6,7 @@
 #include <highlevel_msgs/MoveTo.h>
 #include <actionlib/client/simple_action_client.h>
 #include <highlevel_msgs/PoseCommandAction.h>
+#include <control_msgs/GripperCommandAction.h>
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 
@@ -26,15 +27,19 @@ class CommanderClient{
 protected:
 
   void activeCallback() ;
-  void feedbackCallback(const highlevel_msgs::PoseCommandFeedbackConstPtr& feedback) ;
-  void doneCallback(const actionlib::SimpleClientGoalState& state, const highlevel_msgs::PoseCommandResultConstPtr& result);
+  void poseFeedbackCallback(const highlevel_msgs::PoseCommandFeedbackConstPtr& feedback);
+  void gripperFeedbackCallback(const control_msgs::GripperCommandFeedbackConstPtr& feedback);
+  void poseDoneCallback(const actionlib::SimpleClientGoalState& state, const highlevel_msgs::PoseCommandResultConstPtr& result);
+  void gripperDoneCallback(const actionlib::SimpleClientGoalState& state, const control_msgs::GripperCommandResultConstPtr& result);
 
   private:
     bool readParameters();
     bool test_poses(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res);
 
-    actionlib::SimpleActionClient<highlevel_msgs::PoseCommandAction> action_client_;
+    actionlib::SimpleActionClient<highlevel_msgs::PoseCommandAction> pose_action_client_;
+    actionlib::SimpleActionClient<control_msgs::GripperCommandAction> gripper_action_client_;
     highlevel_msgs::PoseCommandGoal action_goal_;
+    control_msgs::GripperCommandGoal gripper_action_goal_;
 
     int NUM_TARGETS_;
     //string feedback_topic_ ;
@@ -47,6 +52,8 @@ protected:
     VectorXd tmp_ori;
     double tmp_duration;
     double roll, pitch, yaw;
+    double gPosition, gMaxEffort, duration_;
+    string action_type;
 
     ros::Subscriber feedback_subscriber_ ;
     ros::NodeHandle& nh_;
