@@ -9,6 +9,7 @@ The pick and place task here is to pick a wooden cube up from a table, and drop 
 
 To view the results [watch the video on YouTube](https://youtu.be/klr_lbR7lCM).  
 You will find below, an explanation of the process, i.e. the <b>main</b> targets the robot had to reach in order to carry out this task in a fluid motion.
+
 ---
 ### Initial End-effector and Gripper Positions 
 At the start the robot gets in an initial position:
