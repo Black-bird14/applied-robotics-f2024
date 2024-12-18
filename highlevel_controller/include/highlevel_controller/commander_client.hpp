@@ -33,8 +33,22 @@ protected:
   void gripperDoneCallback(const actionlib::SimpleClientGoalState& state, const control_msgs::GripperCommandResultConstPtr& result);
 
   private:
+    struct Action_ {
+        string type;
+        vector<double> translation;  // For pose_action
+        vector<double> orientation;  // For pose_action
+        double position;                  // For gripper_action
+        double effort;                    // For gripper_action
+        double duration;                  // Common to all actions
+    };
+
     bool readParameters();
     bool test_poses(highlevel_msgs::MoveTo::Request  &req, highlevel_msgs::MoveTo::Response &res);
+    void sendPoseGoal(const Action_& action);
+    void sendGripperGoal(const Action_& action);
+    bool getVectorParam(const string& param_name, vector<double>& output, int expected_size);
+
+    vector<Action_> actions_;
 
     actionlib::SimpleActionClient<highlevel_msgs::PoseCommandAction> pose_action_client_;
     actionlib::SimpleActionClient<control_msgs::GripperCommandAction> gripper_action_client_;
@@ -42,11 +56,13 @@ protected:
     control_msgs::GripperCommandGoal gripper_action_goal_;
 
     int NUM_TARGETS_;
-    //string feedback_topic_ ;
 
     MatrixXd target_translation_;
     MatrixXd target_orientation_;
     MatrixXd target_duration_;
+    /*MatrixXd gripper_positions_;
+    MatrixXd gripper_efforts_;
+    vector<string> action_types_;*/
 
     VectorXd tmp_transl;
     VectorXd tmp_ori;

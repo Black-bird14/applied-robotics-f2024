@@ -11,9 +11,10 @@ CommanderClient::CommanderClient(ros::NodeHandle& nh, ros::Rate loop_rate) : nh_
         return;
     }
 
-    target_translation_.resize(NUM_TARGETS_, 3);
+    /*target_translation_.resize(NUM_TARGETS_, 3);
     target_orientation_.resize(NUM_TARGETS_, 3);
-    target_duration_.resize(NUM_TARGETS_, 1);
+    target_duration_.resize(NUM_TARGETS_, 1);*/
+    actions_.resize(NUM_TARGETS_);
     tmp_transl.resize(3);
 
     if (!readParameters()) {
@@ -37,86 +38,40 @@ bool CommanderClient::readParameters() {
     ROS_INFO_STREAM("Reading parameters from CommanderClient.");
 
     for ( int i = 0 ; i < NUM_TARGETS_ ; i++ ) {
-      string action_typestr = "/action_list/action_" + to_string(i) + "/action_type";
-      string position = "/action_list/action_" + to_string(i) + "/position";
-      string max_effort = "/action_list/action_" + to_string(i) + "/max_effort";
-      string transl = "/action_list/action_" + to_string(i) + "/translation";
-      string orient = "/action_list/action_" + to_string(i) + "/orientation";
-      string dur = "/action_list/action_" + to_string(i) + "/duration";
-      vector<double> translation;
-      vector<double> orientation;
-      int duration;
-
-      if (nh_.getParam(action_typestr, action_type)) {
-        ROS_INFO_STREAM("Action type parameter read successfully.");
-      }
-      else {
-        ROS_ERROR_STREAM("Failed to get 'action_list/action_type' parameter");
-        return false;
-      }
-
-      if(action_type == "pose_action"){
-      	if (nh_.getParam(transl, translation)) {
-        	if (translation.size() == 3) {
-                  target_translation_(i, 0) = translation[0];
-          		  target_translation_(i, 1) = translation[1];
-          		  target_translation_(i, 2) = translation[2];
-          		  ROS_INFO_STREAM(" Translation parameter read successfully.");
-          	}
-      	}
-      	else {
-          ROS_ERROR_STREAM("Failed to get 'action_list/translation' parameter");
-          return false;
-      	}
-
-      	if (nh_.getParam(orient, orientation)) {
-        	if (orientation.size() == 3) {
-                  target_orientation_(i, 0) = orientation[0];
-                  target_orientation_(i, 1) = orientation[1];
-                  target_orientation_(i, 2) = orientation[2];
-                  ROS_INFO_STREAM("Orientation parameter read successfully.");
-          	}
-      	}
-      	else {
-          ROS_ERROR_STREAM("Failed to get 'action_list/orientation' parameter");
-          return false;
-      	}
-	  }
-
-
-	  else if(action_type == "gripper_action") {
-      	if (nh_.getParam(position, gPosition)) {
-          ROS_INFO_STREAM("Position parameter read successfully.");
-      	}
-      	else {
-          ROS_ERROR_STREAM("Failed to get 'action_list/position' parameter");
-          return false;
-      	}
-      	if (nh_.getParam(max_effort, gMaxEffort)) {
-          ROS_INFO_STREAM("Max effort parameter read successfully.");
-      	}
-      	else {
-          ROS_ERROR_STREAM("Failed to get 'action_list/max_effort' parameter");
-          return false;
-      	}
-      }
-
-      if (nh_.getParam(dur, duration)) {
-        if(action_type == "pose_action") {
-          target_duration_(i, 0) = duration;
+      string action_key = "/action_list/action_" + to_string(i);
+      if (!nh_.getParam(action_key + "/action_type", actions_[i].type)) {
+            ROS_ERROR_STREAM("Failed to get 'action_type' for action " << i);
+            return false;
         }
-		else{
-        	duration_ = duration;
-        }
-        ROS_INFO_STREAM("Duration parameter read successfully.");
-      }
-      else {
-          ROS_ERROR_STREAM("Failed to get 'action_list/duration' parameter");
-          return false;
-      }
 
-	}
+        if (actions_[i].type == "pose_action") {
+            if (!getVectorParam(action_key + "/translation", actions_[i].translation, 3) ||
+                !getVectorParam(action_key + "/orientation", actions_[i].orientation, 3)) {
+                return false;
+            }
+        } else if (actions_[i].type == "gripper_action") {
+            if (!nh_.getParam(action_key + "/position", actions_[i].position) ||
+                !nh_.getParam(action_key + "/effort", actions_[i].effort)) {
+                ROS_ERROR_STREAM("Failed to get parameters for gripper action " << i);
+                return false;
+            }
+        }
+
+        if (!nh_.getParam(action_key + "/duration", actions_[i].duration)) {
+            ROS_ERROR_STREAM("Failed to get 'duration' for action " << i);
+            return false;
+        }
+    }
     return true;
+}
+
+
+bool CommanderClient::getVectorParam(const std::string& param_name, std::vector<double>& output, int expected_size){
+  if (nh_.getParam(param_name, output) && output.size() == expected_size) {
+        return true;
+    }
+    ROS_ERROR_STREAM("Failed to get or invalid size for parameter: " << param_name);
+    return false;
 }
 
 
@@ -174,47 +129,61 @@ void CommanderClient::test_request() {
     //ros::shutdown();
 }
 
+
+void CommanderClient::sendPoseGoal(const Action_& action){
+  action_goal_.x = action.translation[0];
+  action_goal_.y = action.translation[1];
+  action_goal_.z = action.translation[2];
+
+  action_goal_.roll = action.orientation[0];
+  action_goal_.pitch = action.orientation[1];
+  action_goal_.yaw = action.orientation[2];
+  action_goal_.T = action.duration;
+
+  pose_action_client_.waitForServer();
+  pose_action_client_.sendGoal(action_goal_,
+            boost::bind(&CommanderClient::poseDoneCallback, this, _1, _2),
+            boost::bind(&CommanderClient::activeCallback, this),
+            boost::bind(&CommanderClient::poseFeedbackCallback, this, _1) ) ;
+
+  ROS_INFO_STREAM("[Client] Sent pose_action goal. Waiting for the results...") ;
+  pose_action_client_.waitForResult( ros::Duration(30.0) );
+}
+
+
+void CommanderClient::sendGripperGoal(const Action_& action){
+  gripper_action_goal_.command.position = action.position;
+  gripper_action_goal_.command.max_effort = action.effort;
+  //gripper_action_goal_.command.duration = action.duration;
+
+  gripper_action_client_.waitForServer();
+  gripper_action_client_.sendGoal(gripper_action_goal_,
+            boost::bind(&CommanderClient::gripperDoneCallback, this, _1, _2),
+            boost::bind(&CommanderClient::activeCallback, this));
+  ROS_INFO_STREAM("[Client] Sent gripper_action goal. Waiting for the results...");
+  ros::Duration(action.duration).sleep();
+  //gripper_action_client_.waitForResult( ros::Duration(30.0) );
+}
+
+
 void CommanderClient::request() {
 
     ROS_INFO_STREAM("[Client] Action client is ready. Waiting for the server...");
-	//ROS_INFO_STREAM("Action type: "<<action_type);
-    //ROS_INFO_STREAM("Number of targets: "<< NUM_TARGETS_);
-    for ( int i = 0 ; i < NUM_TARGETS_ ; i++ ) {
-        if(action_type == "pose_action"){
-
-          // Fill in goal
-          action_goal_.x = target_translation_(i, 0);
-          action_goal_.y = target_translation_(i, 1);
-          action_goal_.z = target_translation_(i, 2);
-
-          action_goal_.roll = target_orientation_(i, 0);
-          action_goal_.pitch = target_orientation_(i, 1);
-          action_goal_.yaw = target_orientation_(i, 2);
-          action_goal_.T = target_duration_(i, 0);
-
-          pose_action_client_.waitForServer();
-          pose_action_client_.sendGoal(action_goal_,
-                	boost::bind(&CommanderClient::poseDoneCallback, this, _1, _2),
-                	boost::bind(&CommanderClient::activeCallback, this),
-                	boost::bind(&CommanderClient::poseFeedbackCallback, this, _1) ) ;
-
-          ROS_INFO_STREAM("[Client] Sent action goal. Waiting for the results...") ;
-          pose_action_client_.waitForResult( ros::Duration(30.0) );
+    for (const auto& action : actions_) {
+        if(action.type == "pose_action"){
+          sendPoseGoal(action);
+          if (pose_action_client_.getState() == actionlib::SimpleClientGoalState::SUCCEEDED ) {
+            ROS_INFO_STREAM("[Client] Mission accomplished :) ") ;
+        }
         }
 
         else{
-          gripper_action_goal_.command.position = gPosition;
-          gripper_action_goal_.command.max_effort = gMaxEffort;
-          //gripper_action_goal_.command.duration = duration_;
-          gripper_action_client_.waitForServer();
-          gripper_action_client_.sendGoal(gripper_action_goal_,
-                    boost::bind(&CommanderClient::gripperDoneCallback, this, _1, _2),
-                	boost::bind(&CommanderClient::activeCallback, this));
+          sendGripperGoal(action);
+          if (gripper_action_client_.getState() == actionlib::SimpleClientGoalState::SUCCEEDED ) {
+            ROS_INFO_STREAM("[Client] Mission accomplished :) ") ;
+          }
         }
 
-        if (pose_action_client_.getState() == actionlib::SimpleClientGoalState::SUCCEEDED ) {
-            ROS_INFO_STREAM("[Client] Mission accomplished :) ") ;
-        }
     }
 
     ROS_INFO_STREAM("[Client] Done, shutting down") ;

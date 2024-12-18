@@ -184,7 +184,7 @@ int main(int argc, char **argv)
 
 	CommanderServer server_node(nh, loop_rate);
 
-	if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Debug)){
+	if(ros::console:: set_logger_level(ROSCONSOLE_DEFAULT_NAME,ros::console::levels::Info)){
 		ros::console::notifyLoggerLevelsChanged() ;}
 	// Main loop for the node
 	while (ros::ok())

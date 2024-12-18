@@ -1,0 +1,25 @@
+action_list:
+
+  number_of_target: 3
+
+  action_0:
+    action_type: pose_action
+    position_only: false
+    translation: [ 0.0, 0.6, 0.5 ]
+    orientation: [ 0.0, 0.0, 0.0 ]
+    duration: 5.0
+
+  # open the gripper
+  action_1:
+    action_type: gripper_action
+    position: 0.0
+    effort: 1
+    duration: 3
+
+  # move to pre-grasp position
+  action_2:
+    action_type: pose_action
+    position_only: false
+    translation: [ 0.0, 0.6, 0.25 ]
+    orientation: [ 0.0, 0.0, 0.0 ]
+    duration: 5.0
