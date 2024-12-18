@@ -1,25 +1,68 @@
 action_list:
 
-  number_of_target: 3
+  number_of_target: 9
 
+#Initial position
   action_0:
     action_type: pose_action
     position_only: false
-    translation: [ 0.0, 0.6, 0.5 ]
+    translation: [ 0.2, 0.0, 0.5 ]
     orientation: [ 0.0, 0.0, 0.0 ]
     duration: 5.0
 
-  # open the gripper
+#Pre-grasp position
   action_1:
+    action_type: pose_action
+    position_only: false
+    translation: [ 0.345, 0.0, 0.5 ]
+    orientation: [ 0.0, 0.0, 0.0 ]
+    duration: 3.0
+#Open gripper
+  action_2:
     action_type: gripper_action
     position: 0.0
     effort: 1
-    duration: 3
-
-  # move to pre-grasp position
-  action_2:
+    duration: 0.5
+#Go down to object
+  action_3:
     action_type: pose_action
     position_only: false
-    translation: [ 0.0, 0.6, 0.25 ]
+    translation: [ 0.36, 0.0, 0.445 ]
     orientation: [ 0.0, 0.0, 0.0 ]
-    duration: 5.0
+    duration: 3.0
+#Grasp object
+  action_4:
+    action_type: gripper_action
+    position: 0.6
+    effort: 1
+    duration: 1.0
+
+#Rise up
+  action_5:
+    action_type: pose_action
+    position_only: false
+    translation: [ 0.36, 0.0, 0.7 ]
+    orientation: [ 0.0, 0.0, 0.0 ]
+    duration: 3.0
+
+#Move to target
+  action_6:
+    action_type: pose_action
+    position_only: false
+    translation: [ 0.453, 0.1, 0.7 ]
+    orientation: [ 0.0, 0.0, 0.0 ]
+    duration: 3.0
+
+#Go down a little
+  action_7:
+    action_type: pose_action
+    position_only: false
+    translation: [ 0.453, 0.1, 0.6 ]
+    orientation: [ 0.0, 0.0, 0.0 ]
+    duration: 3.0
+#Open gripper
+  action_8:
+    action_type: gripper_action
+    position: 0.1
+    effort: 1
+    duration: 3.0
